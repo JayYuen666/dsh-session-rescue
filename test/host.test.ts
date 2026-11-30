@@ -85,7 +85,7 @@ interface MockInjectCtx {
 interface MockProjections {
   registered: unknown[];
   /** 官方 `register` 交回的那条 disposer 被跑过的单元清单
-   *  （session-projection/lib/types/index.d.ts:159 的 `(): () => void`）。 */
+   *  （session-projection/lib/types/index.d.ts 的 `(): () => void`）。 */
   disposed: unknown[];
   reads: { session: unknown; key: string }[];
   foldOverride: { value: ((evs: readonly unknown[]) => unknown) | undefined };
@@ -253,7 +253,7 @@ function createMockCtx(): MockCtx {
     disposed,
     reads,
     foldOverride,
-    // 官方 register 的返回是**这条注册自己的 disposer**（index.d.ts:159）：本包现在接住它
+    // 官方 register 的返回是**这条注册自己的 disposer**（index.d.ts）：本包现在接住它
     // 并挂进 effect 的释放链，所以替身必须把它交回去——早先那份 `=> void` 的替身
     // 让「卸载时释放注册」这条支根本没有用例能测。
     register(definition) {
@@ -2373,7 +2373,14 @@ describe("retry-providers / retry-policy 读取接口 - 官方 llm-retry 策略�
     assert.deepEqual(op.value, {
       mode: "normal",
       maxRetries: 5,
-      retryableCodes: ["EMPTY_RESPONSE", "RATE_LIMIT", "SERVER", "TIMEOUT", "TRANSPORT"],
+      retryableCodes: [
+        "EMPTY_RESPONSE",
+        "INVALID_TOOL_ARGUMENTS",
+        "RATE_LIMIT",
+        "SERVER",
+        "TIMEOUT",
+        "TRANSPORT",
+      ],
       backoff: { initialDelayMs: 500, maxDelayMs: 10_000, jitterRatio: 0.1 },
     });
   });
@@ -2609,13 +2616,13 @@ describe("宿主契约急停（isHostCtx / hasMethods 点名每个要被调用�
   });
 });
 
-// ── 0.1.7 隐式注册验收：volatileForm(Config) 的字段集 = 设置卡的可编辑字段集 ──
+// ── 隐式注册验收：volatileForm(Config) 的字段集 = 设置卡的可编辑字段集 ──
 //
-// 为什么本包**特别**需要这一条：三类注入的延迟/冷却/配额全从 Config 读，而 0.1.7 的
+// 为什么本包**特别**需要这一条：三类注入的延迟/冷却/配额全从 Config 读，而当前宿主的
 // 命名空间与可编辑字段都是**从 schema 反推**的——漏写一个 `.volatile()` 不报错，只会
 // 让那一项从设置卡上**静默消失**（宿主 describe() 只投影 volatileForm 的结果），用户
-// 再也改不到它；全漏则整条被跳过（settings/src/index.ts:308-309）、写入抛
-// `has no volatile fields`（:386）= 设置卡直接失效。这类退化在本包其它用例里全绿
+// 再也改不到它；全漏则整条被跳过（settings/src/index.ts）、写入抛
+// `has no volatile fields`（同文件）= 设置卡直接失效。这类退化在本包其它用例里全绿
 // （读侧照用 mock 的活值表），只有拿宿主同一个判据回头看 schema 才拦得住。
 //
 // ⚠ 它能拦住：字段级 volatile 漏标/多标、字段名漂移、条目 id 与 schema 不同源。
@@ -2831,7 +2838,7 @@ describe("投影读路径（注册表在位时不再全量扫描）", () => {
 
   it("卸载注入子 fiber → 交回官方 disposer 并停掉投影读", async () => {
     // 官方把注册描述成 effect：`register` 交回的 disposer 随调用 fiber 回收
-    // （session-projection/lib/types/index.d.ts:150-159）。disposer 不接、读口不清，
+    // （session-projection/lib/types/index.d.ts）。disposer 不接、读口不清，
     // fiber 卸载后读口仍指向一个已注销的键。
     const ctx = createMockCtx();
     applyPlugin(ctx);

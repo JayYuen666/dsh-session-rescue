@@ -5,7 +5,7 @@ import type { SessionEvent } from "@deepseek-ai/dsh-session";
 // 产物里被擦掉），下面的事件键常量才能 satisfies 进官方联合。同款写法见 src/client-entry.ts。
 // oxlint-disable-next-line import/no-empty-named-blocks, unicorn/require-module-specifiers -- 见上
 import type {} from "@deepseek-ai/dsh-tool-todo";
-import { fieldOf, isRecord } from "@jayyuen66/dsh-plugin-shared/lib/record";
+import { fieldOf, isRecord } from "@jayyuen66/dsh-plugin-shared/tool";
 
 export const USER_QUESTION_TOOL = "ask_user_question";
 export const SCHEDULE_SOURCE_KIND = "schedule";

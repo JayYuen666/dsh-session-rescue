@@ -177,10 +177,15 @@ describe("bundlePkgFromSource()", () => {
 });
 
 describe("client.js 冒烟（stub ModuleLoader + stub react）", () => {
-  it("factory 可求值并导出 inject/apply", async () => {
+  it("factory 可求值并导出 inject/apply，样式表经 meta 注册", async () => {
+    const { CSS } = await import("../src/client-styles.ts");
     const out = await builtClient();
     const sandbox: {
-      loadedDef?: { id?: string; factory?: (require: (name: string) => unknown) => unknown };
+      loadedDef?: {
+        id?: string;
+        meta?: () => { stylesheets?: Record<string, { text: () => string }> };
+        factory?: (require: (name: string) => unknown) => unknown;
+      };
       window: { __ModuleLoader__: { load: (def: unknown) => void } };
       console: Console;
     } = {
@@ -189,6 +194,7 @@ describe("client.js 冒烟（stub ModuleLoader + stub react）", () => {
           load(def: unknown) {
             sandbox.loadedDef = def as {
               id?: string;
+              meta?: () => { stylesheets?: Record<string, { text: () => string }> };
               factory?: (require: (name: string) => unknown) => unknown;
             };
           },
@@ -204,6 +210,10 @@ describe("client.js 冒烟（stub ModuleLoader + stub react）", () => {
       "ModuleLoader.load was called",
     );
     assert.equal(loaded.id, PKG_NAME);
+    assert.equal(typeof loaded.meta, "function", "样式表必须经 meta 注册");
+    const sheets = loaded.meta?.().stylesheets;
+    assert.deepEqual(Object.keys(sheets ?? {}), ["src/client-styles.ts"]);
+    assert.equal(sheets?.["src/client-styles.ts"]?.text(), CSS);
 
     const fakeReact = {
       memo: (comp: unknown) => comp,
@@ -242,8 +252,8 @@ describe("client.js 冒烟（stub ModuleLoader + stub react）", () => {
     //（见 src/client-entry.ts 的 apply），缺席则 apply 里读不到 locale 面。
     // configForms 取代 settingsScope（该服务在 installed 全树零命中，
     // 继续注入它 = 整条 client 入口挂不上）：契约源 installed
-    // dsh-client-ui-settings/lib/types/client/config-form.d.ts:92-94（Context 增强）
-    // 与 :137（get(entryId)）。
+    // dsh-client-ui-settings/lib/types/client/config-form.d.ts（Context 增强）
+    // 与同文件的 get(entryId)）。
     // 注入清单元数据（injectServiceNames）的顺序不参与服务解析，故排序后比**精确集合**：
     // 多一项/少一项都红，但单纯重排顺序不再误报，也不会因排序差异掩盖真正的增删。
     assert.deepEqual(

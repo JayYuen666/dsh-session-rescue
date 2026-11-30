@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="dsh-sr-gates" width="1180" height="720" viewBox="0 0 1180 720"
+     preserveAspectRatio="xMidYMid meet" role="img" aria-labelledby="dsh-sr-gates-title" aria-describedby="dsh-sr-gates-desc"
+     xml:lang="zh-CN" font-family="Inter, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif" font-size="14.5" fill="#d6deec">
+  <title id="dsh-sr-gates-title">DSH 插件 · 安全边界：五道闸门，一条 429 瀑布</title>
+  <desc id="dsh-sr-gates-desc">自动续跑先过会话范围、Schedule 与 goal 三道闸门，再经到点复核和配额约束。请求级 429 独立处理，先问 llm-retry，放行后进入有上限的退避阶梯。</desc>
+  <defs>
+    <linearGradient id="dsh-sr-gates-bg" x2="100%" y2="100%"><stop offset="0" stop-color="#140c11"/><stop offset="1" stop-color="#0e0a10"/></linearGradient>
+    <linearGradient id="dsh-sr-gates-accent" gradientUnits="userSpaceOnUse" x1="56" x2="192"><stop offset="0" stop-color="#fb7d95"/><stop offset="1" stop-color="#7aaaff"/></linearGradient>
+    <linearGradient id="dsh-sr-gates-stripe"><stop offset="0" stop-color="#fb7d95" stop-opacity=".55"/><stop offset=".5" stop-color="#7aaaff" stop-opacity=".55"/><stop offset="1" stop-color="#fb7d95" stop-opacity=".55"/></linearGradient>
+    <linearGradient id="dsh-sr-gates-chip"><stop offset="0" stop-color="#fb7d95" stop-opacity=".16"/><stop offset="1" stop-color="#7aaaff" stop-opacity=".10"/></linearGradient>
+    <linearGradient id="dsh-sr-gates-tile" x2="100%" y2="100%"><stop offset="0" stop-color="#fb7d95" stop-opacity=".20"/><stop offset="1" stop-color="#c2415f" stop-opacity=".24"/></linearGradient>
+    <radialGradient id="dsh-sr-gates-glow-a" gradientUnits="userSpaceOnUse" cx="1014.8" cy="0" r="330"><stop offset="0" stop-color="#fb7d95" stop-opacity=".22"/><stop offset="1" stop-color="#fb7d95" stop-opacity="0"/></radialGradient>
+    <radialGradient id="dsh-sr-gates-glow-b" gradientUnits="userSpaceOnUse" cx="0" cy="720" r="300"><stop offset="0" stop-color="#7aaaff" stop-opacity=".14"/><stop offset="1" stop-color="#7aaaff" stop-opacity="0"/></radialGradient>
+    <pattern id="dsh-sr-gates-grid" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M0 .5H34 M.5 0V34" fill="none" stroke="#fff" stroke-opacity=".05"/></pattern>
+  </defs>
+  <g aria-hidden="true">
+    <rect width="1180" height="720" fill="url(#dsh-sr-gates-bg)"/><rect width="1180" height="720" fill="url(#dsh-sr-gates-glow-a)"/>
+    <rect width="1180" height="720" fill="url(#dsh-sr-gates-glow-b)"/><rect width="1180" height="720" fill="url(#dsh-sr-gates-grid)"/><rect width="1180" height="3" fill="url(#dsh-sr-gates-stripe)" opacity=".9"/>
+    <g fill="#fff" fill-opacity=".045" stroke="#fff" stroke-opacity=".10"><rect x="56" y="136" width="524" height="414" rx="16"/><rect x="600" y="136" width="524" height="414" rx="16"/><rect x="56" y="568" width="1068" height="98" rx="16"/></g>
+    <path d="M76 198.5H560 M76 306.5H560 M76 414.5H560 M620 198.5H1104 M620 306.5H1104 M620 450.5H1104" fill="none" stroke="#fff" stroke-opacity=".10"/>
+    <g fill="url(#dsh-sr-gates-tile)" stroke="#fb7d95" stroke-opacity=".28"><rect x="1072" y="34" width="52" height="52" rx="16"/><rect x="76" y="151" width="34" height="34" rx="10"/><rect x="620" y="151" width="34" height="34" rx="10"/><rect x="76" y="580" width="34" height="34" rx="10"/></g>
+    <g fill="url(#dsh-sr-gates-chip)" stroke="#fb7d95" stroke-opacity=".4"><rect x="874" y="45" width="182" height="30" rx="15"/><rect x="488" y="155" width="72" height="26" rx="13"/><rect x="980" y="155" width="124" height="26" rx="13"/>
+      <rect x="788" y="313" width="88" height="24" rx="12"/><rect x="884" y="313" width="100" height="24" rx="12"/><rect x="992" y="313" width="112" height="24" rx="12"/></g>
+    <g fill="#fb7d95"><circle cx="890" cy="60" r="3.5"/><circle cx="82" cy="241" r="2.5"/><circle cx="82" cy="263" r="2.5"/><circle cx="82" cy="285" r="2.5"/>
+      <circle cx="82" cy="349" r="2.5"/><circle cx="82" cy="371" r="2.5"/><circle cx="82" cy="393" r="2.5"/>
+      <circle cx="626" cy="241" r="2.5"/><circle cx="626" cy="263" r="2.5"/><circle cx="626" cy="285" r="2.5"/></g>
+    <g fill="none" stroke="#fb7d95" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path transform="translate(1086 48)" d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>
+      <g transform="translate(83 158) scale(.833333)"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4 M8 2v4 M3 10h18"/></g>
+      <g transform="translate(627 158) scale(.833333)"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></g>
+      <path transform="translate(83 587) scale(.833333)" d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z M22 12.65l-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65 M22 17.65l-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/>
+      <path d="M582 637h16 m-5-5 5 5-5 5" stroke="#7aaaff"/>
+    </g>
+  </g>
+  <text x="56" y="45" font-size="14" font-weight="700" fill="url(#dsh-sr-gates-accent)">DSH 插件 · 安全边界</text>
+  <text x="56" y="84" font-size="34" font-weight="700" fill="#f2f5fb">五道闸门，一条 429 瀑布</text>
+  <text x="56" y="114" font-size="15" fill="#94a0b6">触发前过三道闸门，到点再复核；配额账保证不会无限续跑。</text>
+  <text x="903" y="65" font-size="13" font-weight="700" fill="#fb7d95">5 gates · 1 ledger</text>
+
+  <text x="122" y="174" font-size="18" font-weight="700" fill="#f2f5fb">触发前</text><text x="524" y="172.5" text-anchor="middle" font-size="12.5" font-weight="700" fill="#fb7d95">3 道</text>
+  <text x="76" y="222" font-size="16" font-weight="700" fill="#f2f5fb">会话范围</text><text x="94" y="246">只接续根会话；子代理不自动注入</text>
+  <text x="94" y="268"><tspan font-family="monospace">aborted</tspan> / <tspan font-family="monospace">interrupted</tspan> 回合不自动续跑</text>
+  <text x="94" y="290"><tspan font-family="monospace">ask_user_question</tspan> 抑制待办补跑</text>
+  <text x="76" y="330" font-size="16" font-weight="700" fill="#f2f5fb">Schedule 让路</text><text x="94" y="354">官方 Schedule 提醒开启的回合</text>
+  <text x="94" y="376">三类自动动作一律让路</text><text x="94" y="398">手动入口仍然可用</text>
+  <text x="76" y="438" font-size="16" font-weight="700" fill="#f2f5fb">goal 触发时判定</text>
+  <text x="76" y="462"><tspan font-family="monospace" fill="#fb7d95">active</tspan> + <tspan font-family="monospace" fill="#fb7d95">armed</tspan>：让路，不覆盖已武装的驱动器</text>
+  <text x="76" y="484"><tspan font-family="monospace" fill="#fb7d95">active</tspan> + <tspan font-family="monospace" fill="#fb7d95">disarmed</tspan>：可以接管</text>
+  <text x="76" y="506"><tspan font-family="monospace">paused / blocked / complete</tspan> / 不可读：从不覆盖</text>
+  <text x="76" y="531" font-size="13" fill="#94a0b6">判定发生在触发时刻，不发生在失败时刻。</text>
+
+  <text x="666" y="174" font-size="18" font-weight="700" fill="#f2f5fb">到点与账本</text><text x="1042" y="172.5" text-anchor="middle" font-size="12.5" font-weight="700" fill="#fb7d95">2 道 · 含账本</text>
+  <text x="620" y="222" font-size="16" font-weight="700" fill="#f2f5fb">到点复核</text><text x="638" y="246">agent 消失 / 不是 <tspan font-family="monospace">idle</tspan> / inbox 有排队</text>
+  <text x="638" y="268">或已有新回合开始：静默作废</text><text x="638" y="290">不耗配额、不进冷却</text>
+  <text x="620" y="330" font-size="16" font-weight="700" fill="#f2f5fb">配额账</text>
+  <g text-anchor="middle" font-size="12" font-weight="700" fill="#fb7d95"><text x="832" y="329.5">resume 3</text><text x="934" y="329.5">continue 3</text><text x="1048" y="329.5">unfinished 2</text></g>
+  <text x="620" y="357">任一 <tspan font-family="monospace">completed</tspan> 回合清零 resume / continue 配额</text>
+  <text x="620" y="383">unfinished 只在清单闭合时恢复</text><text x="620" y="409">链式失败只旁路冷却；配额与排除名单仍生效</text>
+  <g font-size="13" fill="#94a0b6"><text x="620" y="484">账本上限：200 会话 · 64 挂起 · 64 待兑 pass</text><text x="620" y="512">注入是 user 角色消息；token 与配额继续消耗</text></g>
+
+  <text x="122" y="603" font-size="18" font-weight="700" fill="#f2f5fb">429 瀑布</text>
+  <text x="76" y="642">先问下游 <tspan font-family="monospace">llm-retry</tspan>；放行才进本包阶梯</text><text x="620" y="642"><tspan font-family="monospace">Retry-After</tspan> 优先；超过 cap 按终态收束</text>
+  <text x="1104" y="602" text-anchor="end" font-size="13" fill="#94a0b6">请求级重试不看 providerExcludes</text>
+  <text x="590" y="699" text-anchor="middle" font-size="13" fill="#94a0b6">host 不写文件、不发网络；Remote sessionRescue 7 方法；lesson-loop 只收失败事实。</text>
+</svg>

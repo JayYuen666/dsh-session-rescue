@@ -15,7 +15,7 @@
 #   实测同一形状连失 5 个回合且无日志（措辞不疑似限流）。
 #
 # 组合包层：本文件由 package.json 的 dsh.bundle.patch
-# 指向，随 `dsh plugin --profile web add/remove ./plugins/session-rescue` 维护。
+# 指向，随 `dsh plugin --profile web add/remove @jayyuen66/dsh-session-rescue` 维护。
 # 行按裸包名引用本包（client-modules 只扫描裸包名条目的 dsh.client 声明）。
 # 注意 pnpm ≥12.3.0：12.0.0 的 add 本地目录有 #14437 bug。
 - insert:

@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1180" height="876" viewBox="0 0 1180 876" preserveAspectRatio="xMidYMid meet"
+     role="img" aria-labelledby="dsh-title" aria-describedby="dsh-desc" xml:lang="en" font-family="Arial, Helvetica, sans-serif" font-size="13.5">
+  <title id="dsh-title">DSH PLUGIN · RECOVERY TIMELINE — Classify conservatively, recover within gates</title>
+  <desc id="dsh-desc">Unrecognized failures stay permanent; recognized ones get a timed pulse.</desc>
+  <defs>
+    <linearGradient id="dsh-bg" x2="100%" y2="100%"><stop offset="0" stop-color="#140c11"/><stop offset="1" stop-color="#0e0a10"/></linearGradient>
+    <linearGradient id="dsh-accent"><stop offset="0" stop-color="#fb7d95"/><stop offset="1" stop-color="#7aaaff"/></linearGradient>
+    <linearGradient id="dsh-footer-accent" x2="0%" y2="100%" xlink:href="#dsh-accent"/>
+    <linearGradient id="dsh-top"><stop offset="0" stop-color="#fb7d95" stop-opacity=".55"/><stop offset=".5" stop-color="#7aaaff" stop-opacity=".55"/><stop offset="1" stop-color="#fb7d95" stop-opacity=".55"/></linearGradient>
+    <linearGradient id="dsh-pill"><stop offset="0" stop-color="#fb7d95" stop-opacity=".16"/><stop offset="1" stop-color="#7aaaff" stop-opacity=".10"/></linearGradient>
+    <linearGradient id="dsh-tile" x2="100%" y2="100%"><stop offset="0" stop-color="#fb7d95" stop-opacity=".20"/><stop offset="1" stop-color="#c2415f" stop-opacity=".24"/></linearGradient>
+    <radialGradient id="dsh-glow-pink"><stop offset="0" stop-color="#fb7d95" stop-opacity=".22"/><stop offset="1" stop-color="#fb7d95" stop-opacity="0"/></radialGradient>
+    <radialGradient id="dsh-glow-blue"><stop offset="0" stop-color="#7aaaff" stop-opacity=".14"/><stop offset="1" stop-color="#7aaaff" stop-opacity="0"/></radialGradient>
+    <pattern id="dsh-grid" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M.5 34V.5H34" fill="none" stroke="#fff" stroke-opacity=".05"/></pattern>
+    <g id="dsh-activity" fill="none" stroke="#fb7d95" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></g>
+    <g id="dsh-search" fill="none" stroke="#fb7d95" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></g>
+    <g id="dsh-refresh" fill="none" stroke="#fb7d95" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5"/></g>
+    <g id="dsh-users" fill="none" stroke="#fb7d95" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="4"/><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></g>
+    <g id="dsh-shield" fill="none" stroke="#fb7d95" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1zM12 8v4"/><circle cx="12" cy="16" r=".9" fill="#fb7d95" stroke="none"/></g>
+    <g id="dsh-send" fill="none" stroke="#fb7d95" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4zM22 2 11 13"/></g>
+    <g id="dsh-bullets2" fill="#fb7d95" fill-opacity=".8"><circle cy="47" r="2.2"/><circle cy="64" r="2.2"/></g>
+    <g id="dsh-bullets3" fill="#fb7d95" fill-opacity=".8"><circle cy="47" r="2.2"/><circle cy="64" r="2.2"/><circle cy="81" r="2.2"/></g>
+    <rect id="dsh-panel" width="1012" height="98" rx="14" fill="#fff"/>
+    <g id="dsh-frame"><path d="M506 14V84" fill="none" stroke="#fff" stroke-opacity=".10"/><rect x="20" y="12" width="26" height="26" rx="8" fill="url(#dsh-tile)" stroke="#fb7d95" stroke-opacity=".28"/><use xlink:href="#dsh-bullets3" x="46"/></g>
+    <g id="dsh-node"><path d="M-28 25H0" fill="none" stroke="#fb7d95" stroke-opacity=".35" stroke-width="1.5"/><circle cx="-28" cy="25" r="11.5" fill="#0b0d12" stroke="#fb7d95" stroke-width="1.8"/></g>
+  </defs>
+  <rect width="1180" height="876" fill="url(#dsh-bg)"/><circle cx="1015" cy="0" r="330" fill="url(#dsh-glow-pink)"/><circle cx="0" cy="876" r="300" fill="url(#dsh-glow-blue)"/>
+  <rect width="1180" height="876" fill="url(#dsh-grid)"/><rect width="1180" height="3" fill="url(#dsh-top)" opacity=".9"/>
+  <text x="56" y="54" font-size="13" font-weight="700" fill="url(#dsh-accent)">DSH PLUGIN · RECOVERY TIMELINE</text>
+  <text x="56" y="94" font-size="32" font-weight="700" fill="#f2f5fb">Classify conservatively, recover within gates</text>
+  <text x="56" y="126" font-size="15.5" fill="#94a0b6" fill-opacity=".85">Unrecognized failures stay permanent; recognized ones get a timed pulse.</text>
+  <rect x="856" y="34" width="200" height="32" rx="16" fill="url(#dsh-pill)" stroke="#fb7d95" stroke-opacity=".4"/><circle cx="872" cy="50" r="3.5" fill="#fb7d95"/><text x="884" y="54" font-size="12.5" font-weight="700" fill="#fb7d95">unknown → permanent</text>
+  <rect x="1072" y="24" width="52" height="52" rx="16" fill="url(#dsh-tile)" stroke="#fb7d95" stroke-opacity=".28"/><use xlink:href="#dsh-activity" x="1086" y="38"/>
+  <path d="M84 177V712" fill="none" stroke="#fb7d95" stroke-opacity=".35" stroke-width="2"/>
+  <g transform="translate(112 152)"><use xlink:href="#dsh-panel" fill-opacity=".045" stroke="#fff" stroke-opacity=".10"/><use xlink:href="#dsh-frame"/><use xlink:href="#dsh-node"/><use xlink:href="#dsh-bullets3" x="530"/>
+    <use xlink:href="#dsh-search" transform="translate(24 16) scale(.75)"/><text x="-28" y="29" text-anchor="middle" font-size="12" font-weight="700" fill="#fb7d95">1</text><text x="58" y="30" font-size="16" font-weight="700" fill="#f2f5fb">Classify the failure</text><text x="544" y="30" font-weight="700" fill="#7aaaff">BUILT-IN SAFETY LOGIC</text>
+    <text x="58" y="51" fill="#d6deec" fill-opacity=".82">permanent codes first · QUOTA by evidence <tspan x="58" y="68">rate-limit wording · 429 · 408/425 · 5xx transient</tspan> <tspan x="58" y="85">401/403 · 402 · balance-exhausted permanent</tspan></text>
+    <text x="544" y="51" fill="#d6deec" fill-opacity=".82">no card switch can change a classification <tspan x="544" y="68">unrecognized → permanent, reason recorded</tspan> <tspan x="544" y="85">no failure face → permanent</tspan></text></g>
+  <g transform="translate(112 259)"><use xlink:href="#dsh-panel" fill-opacity=".03" stroke="#fb7d95" stroke-opacity=".45" stroke-width="1.1"/><use xlink:href="#dsh-frame"/><use xlink:href="#dsh-node"/><use xlink:href="#dsh-bullets3" x="530"/>
+    <use xlink:href="#dsh-refresh" transform="translate(24 16) scale(.75)"/><text x="-28" y="29" text-anchor="middle" font-size="12" font-weight="700" fill="#fb7d95">2</text><text x="58" y="30" font-size="16" font-weight="700" fill="#f2f5fb">Schedule the injection</text><text x="544" y="30" font-weight="700" fill="#fb7d95">AUTOMATIC · role:user</text>
+    <text x="58" y="51" fill="#d6deec" fill-opacity=".82">scheduler state machine: pending · cooldown <tspan x="58" y="68">chain bypass: rescue's own turn re-fails</tspan> <tspan x="58" y="85">send fails (transport) → suspend + reconnect</tspan></text>
+    <text x="544" y="51" fill="#d6deec" fill-opacity=".82">resume / continue / unfinished messages <tspan x="544" y="68">id session-rescue-&lt;ts&gt;-&lt;seq&gt;</tspan> <tspan x="544" y="85">quota per kind; success resets resume/continue</tspan></text></g>
+  <g transform="translate(112 366)"><use xlink:href="#dsh-panel" fill-opacity=".045" stroke="#fff" stroke-opacity=".10"/><use xlink:href="#dsh-frame"/><use xlink:href="#dsh-node"/><use xlink:href="#dsh-bullets2" x="530"/>
+    <use xlink:href="#dsh-users" transform="translate(24 16) scale(.75)"/><text x="-28" y="29" text-anchor="middle" font-size="12" font-weight="700" fill="#fb7d95">3</text><text x="58" y="30" font-size="16" font-weight="700" fill="#f2f5fb">Manual paths</text><text x="544" y="30" font-weight="700" fill="#4ed17e">NO CLASSIFICATION, NO QUOTA</text>
+    <text x="58" y="51" fill="#d6deec" fill-opacity=".82">turn-tail actions + dock banner <tspan x="58" y="68">stop &amp; re-ask: host path and client fallback</tspan> <tspan x="58" y="85">resume interrupted turn (orphans only)</tspan></text>
+    <text x="544" y="51" fill="#d6deec" fill-opacity=".82">both reask paths converge on inbox prepend <tspan x="544" y="68">cancel refused → still queued, half-success warn</tspan></text></g>
+  <g transform="translate(112 473)"><use xlink:href="#dsh-panel" fill-opacity=".045" stroke="#fff" stroke-opacity=".10"/><use xlink:href="#dsh-frame"/><use xlink:href="#dsh-node"/><use xlink:href="#dsh-bullets2" x="530"/>
+    <use xlink:href="#dsh-activity" transform="translate(24 16) scale(.75)"/><text x="-28" y="29" text-anchor="middle" font-size="12" font-weight="700" fill="#fb7d95">4</text><text x="58" y="30" font-size="16" font-weight="700" fill="#f2f5fb">Request-level 429 waterfall</text><text x="544" y="30" font-weight="700" fill="#7aaaff">SAME-TURN RESEND</text>
+    <text x="58" y="51" fill="#d6deec" fill-opacity=".82">downstream llm-retry decides first <tspan x="58" y="68">then own ladder: Retry-After → cap 30 s</tspan> <tspan x="58" y="85">REQUEST_TERMINAL after requestRetryMax (5)</tspan></text>
+    <text x="544" y="51" fill="#d6deec" fill-opacity=".82">rate-limit family only; 5xx stays with llm-retry <tspan x="544" y="68">counter clears when the turn closes</tspan></text></g>
+  <g transform="translate(112 580)"><use xlink:href="#dsh-panel" fill-opacity=".045" stroke="#fff" stroke-opacity=".10"/><use xlink:href="#dsh-frame"/><use xlink:href="#dsh-node"/><use xlink:href="#dsh-bullets2" x="530"/>
+    <use xlink:href="#dsh-shield" transform="translate(24 16) scale(.75)"/><text x="-28" y="29" text-anchor="middle" font-size="12" font-weight="700" fill="#fb7d95">5</text><text x="58" y="30" font-size="16" font-weight="700" fill="#f2f5fb">Gates before every fire</text><text x="544" y="30" font-weight="700" fill="#f7ad31">VETO = NO COST</text>
+    <text x="58" y="51" fill="#d6deec" fill-opacity=".82">pre-fire re-check: idle · inbox · newer turn <tspan x="58" y="68">goal takeover verdicts · Schedule stand-down</tspan> <tspan x="58" y="85">aborted / interrupted turns never schedule</tspan></text>
+    <text x="544" y="51" fill="#d6deec" fill-opacity=".82">providerExcludes blocks resume only <tspan x="544" y="68">vetoed fire spends no quota or cooldown</tspan></text></g>
+  <g transform="translate(112 687)"><use xlink:href="#dsh-panel" fill-opacity=".045" stroke="#fff" stroke-opacity=".10"/><use xlink:href="#dsh-frame"/><use xlink:href="#dsh-node"/><use xlink:href="#dsh-bullets2" x="530"/>
+    <use xlink:href="#dsh-send" transform="translate(24 16) scale(.75)"/><text x="-28" y="29" text-anchor="middle" font-size="12" font-weight="700" fill="#fb7d95">6</text><text x="58" y="30" font-size="16" font-weight="700" fill="#f2f5fb">Report &amp; settle</text><text x="544" y="30" font-weight="700" fill="#7aaaff">REMOTE STATE</text>
+    <text x="58" y="51" fill="#d6deec" fill-opacity=".82">categories: transient / unclassified / max-tokens <tspan x="58" y="68">pass on the first clean completed turn</tspan> <tspan x="58" y="85">provider-scoped signature</tspan></text>
+    <text x="544" y="51" fill="#d6deec" fill-opacity=".82">sessionRescue seven methods <tspan x="544" y="68">retryPolicy presets: default/enhanced/always/off/custom</tspan></text></g>
+  <rect x="56" y="801" width="1068" height="50" rx="14" fill="#fff" fill-opacity=".03" stroke="#fff" stroke-opacity=".07"/><rect x="69" y="814" width="3" height="24" rx="1.5" fill="url(#dsh-footer-accent)"/>
+  <text x="86" y="831" font-size="14" fill="#d6deec" fill-opacity=".82">No file writes, no requests from the host side; memory bounded (200 sessions · 64 suspended · 64 passes · 200 toggles).</text>
+</svg>

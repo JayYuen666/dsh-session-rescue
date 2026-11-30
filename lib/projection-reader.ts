@@ -10,13 +10,10 @@
 
 import { RESCUE_FACTS_KEY, rescueFactsProjection } from "./turn-facts.ts";
 // 双协议的判别件（ProjectionHandle / isDisposer / isProjectionHandle）由 shared
-// `./lib/session-projection` 收编——两仓的这三段 md5 一致；判序「先 handle 后 disposer」
+// `./tool` 的 `session-projection` 收编——两仓的这三段 md5 一致；判序「先 handle 后 disposer」
 // 由 shared 的文件头固定。挂载主体的失败策略（本仓 fail-fast 抛给调用方，danger-guard
 // fail-open）是真实分叉，留在本文件。
-import {
-  isDisposer,
-  isProjectionHandle,
-} from "@jayyuen66/dsh-plugin-shared/lib/session-projection";
+import { isDisposer, isProjectionHandle } from "@jayyuen66/dsh-plugin-shared/tool";
 
 /**
  * `ctx.sessionProjections` 的本包读取接口。`stateOf` 的第一参按 `unknown` 收（官方钉名义类

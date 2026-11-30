@@ -12,7 +12,7 @@
   <a href="https://github.com/JayYuen666/dsh-session-rescue/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/JayYuen666/dsh-session-rescue/ci.yml?branch=main&style=flat-square&label=ci" alt="ci" /></a>
   <img src="https://img.shields.io/badge/license-MIT-4c1?style=flat-square" alt="MIT" />
   <img src="https://img.shields.io/badge/node-%5E24.22.3%7C%7C%3E%3D26.13.1-4c1?style=flat-square&logo=nodedotjs&logoColor=white" alt="node" />
-  <img src="https://img.shields.io/badge/dsh-%5E0.2.3--alpha.2-658EFF?style=flat-square" alt="dsh" />
+  <img src="https://img.shields.io/badge/dsh-%5E0.2.3--alpha.3-658EFF?style=flat-square" alt="dsh" />
   <a href="https://github.com/deepseek-ai/deepseek-harness"><img src="https://img.shields.io/badge/powered_by_dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white" alt="powered by dsh" /></a>
 </p>
 
@@ -64,12 +64,12 @@
 - **Optional steer continuation (off by default)**: when enabled on the settings card, a turn about to close while the todo list it wrote itself still has open items is continued **in the same turn** via `agent.steer` instead of being closed and re-run; it shares the `maxUnfinished` quota with catch-up, so the anti-runaway semantics are one track.
 - **Connection-aware**: an injection whose send failed (transport trouble) is suspended instead of dropped, shown as a reconnecting banner, and re-armed with its remaining delay once the connection returns.
 - **`/state` polling is a self-scheduling two-tier loop**: 1 s while a pending exists (the banner counts down by the second), 5 s otherwise; the next hop is armed only after the current one lands, so an in-flight request neither overlaps nor strands the loop. After three consecutive unreadable polls the cached snapshot is discarded — the banner and the per-session switch fall back to their neutral state instead of counting down from a value nobody confirmed — and polling backs off by doubling up to 30 s.
-- **A settings card** with the recovery knobs and per-provider 429 retry presets plus a custom code editor, all written into the official `llm-pi-ai` namespace; preset selection saves in a batch, while "Save codes" replaces only that provider's `retryableCodes` (mode/count/backoff stay as they are).
-- Host read surface: `agent/error`, `agent/status`, `agent/request-error`, `agent/disposed` (cleanup). Turn facts (`turn/start`, `turn/end`, `user/message`, `tool/call`, `todo/write`) fold incrementally through `ctx.sessionProjections`; on profiles without that registry, or on shapes the fold cannot vouch for, it falls back to a full `session.snapshotEvents()` scan with identical verdicts.
+- **A settings card** with the recovery knobs in this package's `session-rescue` namespace, plus per-provider retry presets and a custom code editor written into the official `llm-pi-ai` dictionary or the provider row's own namespace; preset selection saves in a batch, while "Save codes" replaces only that provider's `retryableCodes` (mode/count/backoff stay as they are).
+- Host read surface: `agent/error`, `agent/status`, `agent/request-error`, `agent/disposed` (cleanup). Turn facts (`turn/start`, `turn/end`, `user/message`, `tool/call`, `todo/write`) fold incrementally through `ctx.sessionProjections`; on profiles without that registry, or on shapes the fold cannot vouch for, it falls back to `sessionQuery.observeSession(sessionId, { projectionMode: "none" })` for one immutable event snapshot with identical verdicts.
 
 ### How a decision is made
 
-- Classification (`classifyFailure`) is a fixed ladder. Permanent failure codes veto first (`CONTEXT_WINDOW_EXCEEDED` / `AUTH` / `INVALID_CREDENTIAL` / `MISSING_CREDENTIAL` / `INVALID_REQUEST` / `INVALID_ARGS` / `NO_ADAPTER` / `INVALID_MODEL_CONTEXT` / `INVALID_PREPARED_CALL`). The `QUOTA` code is then split by evidence: HTTP 429, `Retry-After` or rate-limit wording means transient; balance-exhausted wording means permanent. HTTP 401/403 and billing status 402 are permanent; the explicit transient codes (`RATE_LIMIT` / `SERVER` / `TIMEOUT` / `TRANSPORT` / `EMPTY_RESPONSE`), HTTP 408/425/429/5xx and rate-limit wording are transient; `PI_AI_ERROR` with an unrecognized `finish_reason` or empty-response wording is transient. Everything unrecognized is permanent — conservative by design.
+- Classification (`classifyFailure`) is a fixed ladder. Permanent failure codes veto first (`CONTEXT_WINDOW_EXCEEDED` / `AUTH` / `INVALID_CREDENTIAL` / `MISSING_CREDENTIAL` / `INVALID_REQUEST` / `INVALID_ARGS` / `NO_ADAPTER` / `INVALID_MODEL_CONTEXT` / `INVALID_PREPARED_CALL`). The `QUOTA` code is then split by evidence: HTTP 429, `Retry-After` or rate-limit wording means transient; balance-exhausted wording means permanent. HTTP 401/403 and billing status 402 are permanent; the explicit transient codes (`RATE_LIMIT` / `SERVER` / `TIMEOUT` / `TRANSPORT` / `EMPTY_RESPONSE` / `INVALID_TOOL_ARGUMENTS`), HTTP 408/425/429/5xx and rate-limit wording are transient; `PI_AI_ERROR` with an unrecognized `finish_reason` or empty-response wording is transient. Everything unrecognized is permanent — conservative by design.
   - An `error` without a `.failure` face counts the same as permanent; the classifier unwraps host-wrapped `AggregateError` before giving up.
   - Classification is built-in safety logic; the card deliberately exposes no way to change it.
 - **Standing down:** non-root (subagent) sessions; `providerExcludes` hits `resume` only; the last `turn/end` says `aborted` (a user/parent/hook cancel — you stopped it, nothing is injected, no quota spent) or `interrupted` (a closing marker the host's crash repair writes for an orphaned turn, appended by the agent-loop resume path and never emitted live — state after a crash is unknown, so nothing is auto-injected either); the turn called `ask_user_question` (no catch-up); the turn was opened by the official Schedule reminder (all three kinds stand down).
@@ -85,15 +85,17 @@ dsh plugin --profile web add @jayyuen66/dsh-session-rescue
 
 Remove with `dsh plugin --profile web remove @jayyuen66/dsh-session-rescue`. The package is on the public npm registry, so installation needs no credentials and no scoped-registry line.
 
-- **Requires Node.js `^24.22.3 || >=26.13.1`.** This is an ESM-only package; that Node floor is what makes `require()` of an ESM entry work at all, which is why `engines.node` is declared.
-- **Requires host `dsh` at the `0.2.3-alpha.2` line or later.** The requirement the host reads is `engines.dsh` (`^0.2.3-alpha.2`), and it **decides alone**: once that branch answers, `peerDependencies` is not consulted. Prereleases take part in the range comparison (the host calls it with `includePrerelease: true`). The `@deepseek-ai/dsh-*` peers carry the same window; the exact `devDependencies` pins are the compile-time discipline, not an install gate. The support window rolls: this package is verified against every released host version inside the window at publish time and re-verified once the window moves, so the version number in this bullet is not a standing promise.
+- **Requires Node.js `^24.22.3 || >=26.13.1`.** This is an ESM-only package; `engines.node` follows the host floor, so an installer rejects a Node the host itself will not start on.
+- **Requires host `dsh` at the `0.2.3-alpha.3` line or later.** The requirement the host reads is `engines.dsh` (`^0.2.3-alpha.3`), and it **decides alone**: once that branch answers, `peerDependencies` is not consulted. Prereleases take part in the range comparison (the host calls it with `includePrerelease: true`). The `@deepseek-ai/dsh-*` peers carry the same window; the exact `devDependencies` pins are the compile-time discipline, not an install gate. The support window rolls: this package is verified against every released host version inside the window at publish time and re-verified once the window moves, so the version number in this bullet is not a standing promise.
 - **No `@deepseek-ai/*` under `dependencies`, by contract** (`test/publish-manifest.test.ts` enforces it). Consumer profiles install with `nodeLinker: hoisted` and `autoInstallPeers: false`, so a host package under `dependencies` is materialized as a real directory next to the copy the running host already loaded — native tool calls then throw while build, typecheck and coverage stay green. The host packages `host.js` imports for value (`@deepseek-ai/dsh-brand`, `@deepseek-ai/dsh-typert-protocol`, `@deepseek-ai/schemastery`) are required peers repeated under `devDependencies` at the same pin, so the bundler externalizes them instead of inlining official function bodies.
-- **What ships**: the `prepare`-rebuilt `host.js` and `client.js`, `types/`, `cordis.patch.yml`, plus `README*`, `LICENSE`, `CHANGELOG.md` and `icon.svg`. Artifacts are not committed. The client bundle is minified; externalization is asserted structurally from the chunk's module list, not from readable function names.
-- Install fails with 404: that version was never published (check `dist-tags.latest`). It usually means the sibling library package `@jayyuen66/dsh-plugin-shared` is not on the registry yet — `host.js` value-imports its `lib/locale`, `lib/record`, `lib/errors` and `lib/lesson-bus`, and `client.js` value-imports `client`, so a missing one surfaces as `ERR_MODULE_NOT_FOUND`.
+- **What ships**: the `prepare`-rebuilt `host.js` and `client.js`, `cordis.patch.yml`, plus `README*`, `LICENSE`, `CHANGELOG.md` and `icon.svg`. Artifacts are not committed. The client bundle is minified; externalization is asserted structurally from the chunk's module list, not from readable function names.
+- Install fails with 404: that version was never published (check `dist-tags.latest`). It usually means the sibling library package `@jayyuen66/dsh-plugin-shared` is not on the registry yet — `host.js` value-imports its `internal/tool/*` modules (`errors`, `instance-lock`, `lesson-bus`, `locale`, `record`, `remote-marker` and `session-projection`), and `client.js` value-imports `client`, so a missing one surfaces as `ERR_MODULE_NOT_FOUND`.
 
 ### <img src="https://api.iconify.design/lucide/arrow-down-to-line.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Shared version floor
 
 If your profile pins `@jayyuen66/dsh-plugin-shared` with a pnpm `overrides` entry, that pin must be at least the version this package declares. A lower pin installs a copy without the names imported at runtime, and the host then reports `N entries did not activate` together with `does not provide an export named ...` at boot — the package installs fine and never loads, and no per-repository CI run can see it.
+
+Bundle order decides it too: from alpha.3 on, when several bundles insert the same `dsh-plugin-shared` row, the first bundle in `dsh.profile.bundles` that declares the dependency decides which copy loads. Keep that copy at or above the version this package declares, and upgrade mixed old/new plugin sets together. From this release on, the client stylesheets (`meta.stylesheets`) and `ProgressBar` require shared `0.3.2` or later; the `^0.3.1` range only keeps older plugins compatible, so treat `0.3.2` as the effective floor for releases and single-repository CI.
 
 ## <img src="https://api.iconify.design/lucide/circle-check.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Verify it is live
 
@@ -101,7 +103,7 @@ If your profile pins `@jayyuen66/dsh-plugin-shared` with a pnpm `overrides` entr
    - That command is the only accepted "it is in the layer stack" signal, and it is **not read-only** — it rewrites the profile's root assembly file. Read layer lines from stdout **and** check stderr separately: an unmatched patch target appears only on stderr, so the exit code alone proves nothing.
    - A layer line may read `# == <layer>` or `# == <layer>, patched by <path>`; accept both forms.
 2. **Both surfaces render**: with a session open, the recovery dock sits above the input box — the per-session switch row and stop-and-reask while a turn is running; the latest completed turn (failed / truncated / crash-interrupted) carries the action row at its tail — edit-resend / fork-resend / retry / send-continue.
-3. **The settings card renders live data**: the plugin page lists the session-rescue card, and its 429 preset section loads your `llm-pi-ai` providers (name, retry mode, quota coverage, current code list); the code list can be edited and saved separately. A permanently "unavailable" readout means the layer is mounted but the Remote namespace did not reach the browser.
+3. **The settings card renders live data**: the plugin page lists the session-rescue card, and its provider retry section loads your configurable providers (`llm-pi-ai` dictionary and alpha.3 provider rows; name, retry mode, quota coverage, current code list); the code list can be edited and saved separately. A permanently "unavailable" readout means the layer is mounted but the Remote namespace did not reach the browser.
 4. **A live rescue**: make the model call fail transiently mid-turn (for example by cutting the network); the banner appears and counts down by the second, and the log carries `[session-rescue]` lines naming the kind and the gate. Counter-check: a turn you stop yourself (`aborted`) injects nothing, by design — "no injection" there is not a broken install.
 
 ## <img src="https://api.iconify.design/lucide/circle-slash.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> What it does not provide
@@ -134,33 +136,23 @@ If your profile pins `@jayyuen66/dsh-plugin-shared` with a pnpm `overrides` entr
 
 ## <img src="https://api.iconify.design/lucide/sliders-horizontal.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Settings
 
-Namespace `session-rescue` = the entry id (implicit registration — the package does not call `settings.register`). The settings form and the line `config` share one `Config` schema in the host entry; the `.volatile()` fields are the card's editable face. Times in ms.
+Settings live on the **session-rescue** card. Namespace `session-rescue` is the entry id (implicit registration); the form and line `config` share one `Config` schema. The card shows seconds and stores milliseconds. Its thirteen hinted fields are the reference for ranges and effects; this README does not keep a second field list.
 
-| Field | Type / range | Default | Card | Purpose |
-|---|---|---|---|---|
-| `enabled` | boolean | `true` | yes | Master switch; `false` stops all three injections and the request-level 429 retry, the manual dock stays |
-| `providerExcludes` | string[] | `[]` | yes | Providers whose `resume` never auto-fires (e.g. ones with a dedicated retry policy) |
-| `resumeDelayMs` | 1000–300000 | `10000` | yes | Wait after a transient failure |
-| `resumeCooldownMs` | 5000–3600000 | `120000` | yes | Minimum interval between two resumes in one session |
-| `maxResumes` | 0–20 | `3` | yes | Per-session resume quota (consecutive semantics) |
-| `chainResumeDelayMs` | 1000–300000 | `60000` | yes | Re-schedule delay when a resume-opened turn fails again (cooldown bypassed) |
-| `continueDelayMs` | 500–300000 | `3000` | yes | Wait after a max-tokens truncation |
-| `continueCooldownMs` | 5000–3600000 | `60000` | yes | Minimum interval between two continues |
-| `maxContinues` | 0–20 | `3` | yes | Per-session continue quota |
-| `resumeOnOpenTodos` | boolean | `true` | yes | The catch-up kind's own switch |
-| `unfinishedDelayMs` | 1000–300000 | `5000` | yes | Wait after an open-todo turn |
-| `unfinishedCooldownMs` | 5000–3600000 | `120000` | yes | Minimum interval between two catch-ups |
-| `maxUnfinished` | 0–20 | `2` | yes | Catch-up quota; refills only when the list closes |
-| `unfinishedSteerMode` | boolean | `false` | yes | Steer continuation (experimental): continue in-turn via `agent.steer` before a turn closes; shares `maxUnfinished` with catch-up |
-| `requestRetryMax` | 0–20 | `5` | no | Request-level 429 retry cap |
-| `requestRetryBackoffMs` | number[] (≥ 1 entry) | `[2000, 5000, 10000, 20000, 30000]` | no | Backoff ladder for the request-level retry |
-| `requestRetryBackoffCapMs` | ≥ 1000 | `30000` | no | Longest this plugin will wait; a longer `Retry-After` delegates back downstream |
+`enabled` is the one visible field without an inline hint. It defaults to on; turning it off stops all three injections and the request-level 429 retry while keeping the manual dock. Default gates are `resume` 10 s / 120 s / 3, `continue` 3 s / 60 s / 3, and `unfinished` 5 s / 120 s / 2. `chainResumeDelayMs` defaults to 60 s, `resumeOnOpenTodos` is on, `unfinishedSteerMode` is off, and `providerExcludes` is empty. Card values are read per decision, so saving them needs no restart.
 
-The three `requestRetry*` rows are deployment values: not `.volatile()`, so the card has no row for them — they go on the registration line's `config:` only (plain values, applied on restart).
+`providerExcludes` matches provider strings exactly and case-sensitively, and gates `resume` only. The provider retry section's selectors have section-level help; custom retry-code fields have their own hints. Presets are `default` / `enhanced` / `always` / `off` / `custom`; preset changes save in a batch, while **Save codes** replaces only `retryableCodes`. Request-level retry asks downstream first and takes only what downstream passes. Failure classification remains fixed and conservative, quotas remain consecutive, and the stand-down and pre-fire vetoes described above still apply.
+
+The three `requestRetry*` rows are deployment values, not `.volatile()` card controls. Set plain values in the registration line's `config:` block; they apply on restart.
+
+| Field | Type / range | Default | Purpose |
+|---|---|---|---|
+| `requestRetryMax` | 0–20 | `5` | Request-level 429 retry cap |
+| `requestRetryBackoffMs` | non-empty `number[]` | `[2000, 5000, 10000, 20000, 30000]` | Backoff ladder; the configured array replaces the default as a whole |
+| `requestRetryBackoffCapMs` | ≥ 1000 ms | `30000` | Longest wait this plugin will take; a longer `Retry-After` settles terminally |
 
 ## <img src="https://api.iconify.design/lucide/network.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Public interface
 
-Six methods on the official Typert Remote namespace `sessionRescue`. Parameters go through strict codecs; results use `src-json`.
+Seven methods on the official Typert Remote namespace `sessionRescue`. Parameters go through strict codecs; results use `src-json`.
 
 | Method | Input | Reply |
 |---|---|---|
@@ -169,8 +161,8 @@ Six methods on the official Typert Remote namespace `sessionRescue`. Parameters 
 | `toggle` | `{ sessionId }` | Flips the per-session switch; switching off also cancels pendings. 409 when the toggle ledger is full with no dead session to evict |
 | `resume` | — | Restores suspended injections after a reconnect; `ok` plus the restored count |
 | `reask` | `{ sessionId, text, requestId }` | Host-side stop-and-reask: `cancel(keepInbox)`, prepend the re-ask to the front of `next-turn`, then wake the driver; retries carrying the same `requestId` answer `duplicate` without re-queuing |
-| `retryProviders` | — | The official `llm-pi-ai` providers with retry mode / count / quota coverage / current code list; 503 when that namespace is unavailable |
-| `retryPolicy` | `{ provider, preset, retryableCodes? }` | Writes `providers.<name>.retryPolicy` (presets `default` / `enhanced` / `always` / `off` / `custom`) via `settings.mutate`; `enhanced` keeps the current code list, `custom` replaces only `retryableCodes`; a revision conflict answers 409 |
+| `retryProviders` | — | Configurable providers with retry mode / count / quota coverage / current code list — the official `llm-pi-ai` dictionary plus alpha.3 provider rows; 503 when neither settings surface is readable |
+| `retryPolicy` | `{ provider, preset, retryableCodes? }` | Writes `providers.<name>.retryPolicy` for a dictionary provider, or the row's root `retryPolicy` for a provider row (presets `default` / `enhanced` / `always` / `off` / `custom`) via `settings.mutate`; `enhanced` keeps the current code list, `custom` replaces only `retryableCodes`; a revision conflict answers 409 |
 
 - A refusal's `status` is a retained semantic code, not an HTTP status of a route of this package — there are no routes.
 - Model-visible artifacts: the automatic continuation, one `role: "user"` message through `agent.followup()` (id like `session-rescue-<timestamp>-<seq>`, text from the fixed templates), plus the user message you submit through stop-and-reask. This package keeps no second retry configuration of its own.

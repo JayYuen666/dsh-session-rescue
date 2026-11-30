@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="dsh-sr-settings" width="1180" height="720" viewBox="0 0 1180 720" preserveAspectRatio="xMidYMid meet" xml:lang="zh-Hans"
+     role="img" aria-labelledby="dsh-sr-settings-title" aria-describedby="dsh-sr-settings-desc" font-family="Inter, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif">
+  <title id="dsh-sr-settings-title">DSH 插件 · 设置卡：十四个字段，一套起搏节奏</title>
+  <desc id="dsh-sr-settings-desc">会话自动接续的设置卡共十四个字段：总开关两项、续跑四项、续写三项、待办收口五项。多数值在下一次判定时现读；三个 requestRetry 部署值不在卡上。</desc>
+  <defs>
+    <linearGradient id="dsh-sr-settings-bg" x2="100%" y2="100%"><stop offset="0" stop-color="#140c11"/><stop offset="1" stop-color="#0e0a10"/></linearGradient>
+    <linearGradient id="dsh-sr-settings-accent"><stop offset="0" stop-color="#fb7d95"/><stop offset="1" stop-color="#7aaaff"/></linearGradient>
+    <linearGradient id="dsh-sr-settings-stripe"><stop offset="0" stop-color="#fb7d95" stop-opacity=".55"/><stop offset=".5" stop-color="#7aaaff" stop-opacity=".55"/><stop offset="1" stop-color="#fb7d95" stop-opacity=".55"/></linearGradient>
+    <linearGradient id="dsh-sr-settings-chip"><stop offset="0" stop-color="#fb7d95" stop-opacity=".16"/><stop offset="1" stop-color="#7aaaff" stop-opacity=".10"/></linearGradient>
+    <linearGradient id="dsh-sr-settings-tile" x2="100%" y2="100%"><stop offset="0" stop-color="#fb7d95" stop-opacity=".20"/><stop offset="1" stop-color="#c2415f" stop-opacity=".24"/></linearGradient>
+    <radialGradient id="dsh-sr-settings-glow-a" gradientUnits="userSpaceOnUse" cx="1014.8" cy="0" r="330"><stop offset="0" stop-color="#fb7d95" stop-opacity=".22"/><stop offset="1" stop-color="#fb7d95" stop-opacity="0"/></radialGradient>
+    <radialGradient id="dsh-sr-settings-glow-b" gradientUnits="userSpaceOnUse" cx="0" cy="720" r="300"><stop offset="0" stop-color="#7aaaff" stop-opacity=".14"/><stop offset="1" stop-color="#7aaaff" stop-opacity="0"/></radialGradient>
+    <pattern id="dsh-sr-settings-grid" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M0 .5H34M.5 0V34" fill="none" stroke="#fff" stroke-opacity=".05"/></pattern>
+  </defs>
+  <style>
+    #dsh-sr-settings .strong, #dsh-sr-settings .key { fill:#f2f5fb; font-weight:700; }
+    #dsh-sr-settings .key { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace; font-size:14px; }
+    #dsh-sr-settings .copy { fill:#d6deec; fill-opacity:.82; font-size:13px; } #dsh-sr-settings .muted { fill:#94a0b6; fill-opacity:.85; }
+    #dsh-sr-settings .value, #dsh-sr-settings .count { fill:#fb7d95; font-weight:700; }
+    #dsh-sr-settings .value { font-size:13px; text-anchor:end; } #dsh-sr-settings .count { font-size:12px; text-anchor:middle; }
+    #dsh-sr-settings .panel { fill:#fff; fill-opacity:.045; stroke:#fff; stroke-opacity:.10; } #dsh-sr-settings .soft { fill:#fff; fill-opacity:.03; stroke:#fff; stroke-opacity:.07; }
+    #dsh-sr-settings .chip { fill:url(#dsh-sr-settings-chip); stroke:#fb7d95; stroke-opacity:.4; } #dsh-sr-settings .tile { fill:url(#dsh-sr-settings-tile); stroke:#fb7d95; stroke-opacity:.28; }
+    #dsh-sr-settings .icon { fill:none; stroke:#fb7d95; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; } #dsh-sr-settings .rule { fill:none; stroke:#fff; stroke-opacity:.07; }
+  </style>
+  <g aria-hidden="true">
+    <rect width="1180" height="720" fill="url(#dsh-sr-settings-bg)"/><rect width="1180" height="720" fill="url(#dsh-sr-settings-glow-a)"/><rect width="1180" height="720" fill="url(#dsh-sr-settings-glow-b)"/>
+    <rect width="1180" height="720" fill="url(#dsh-sr-settings-grid)"/><rect width="1180" height="3" fill="url(#dsh-sr-settings-stripe)" opacity=".9"/>
+  </g>
+  <text x="56" y="46" font-size="13" font-weight="700" fill="url(#dsh-sr-settings-accent) #fb7d95">DSH 插件 · 设置卡</text>
+  <text x="56" y="86" font-size="34" class="strong">十四个字段，一套起搏节奏</text>
+  <text x="56" y="118" font-size="15" class="muted">卡是说明：下一次判定现读；三个 requestRetry* 在卡外。</text>
+  <rect x="914" y="52" width="146" height="32" rx="16" class="chip"/><circle cx="930" cy="68" r="3.5" fill="#fb7d95"/><text x="943" y="73" font-size="13" font-weight="700" fill="#fb7d95">14 字段 · 现读</text>
+  <rect x="1072" y="42" width="52" height="52" rx="16" class="tile"/><path transform="translate(1086 56)" class="icon" d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>
+
+  <g transform="translate(56 146)">
+    <rect width="524" height="492" rx="20" class="panel"/><rect x="14" y="10" width="32" height="32" rx="10" class="tile"/>
+    <path transform="translate(21 17) scale(.75)" class="icon" d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>
+    <text x="58" y="32" font-size="17" class="strong">开关与续跑</text><rect x="428" y="14" width="64" height="24" rx="12" class="chip"/><text x="460" y="30" class="count">6 项</text>
+    <g transform="translate(14 52)">
+      <rect width="496" height="170" rx="14" class="soft"/><text x="18" y="27" font-size="15" class="strong">总开关</text><path d="M18 38.5H478M18 101.5H478" class="rule"/>
+      <text x="18" y="65" class="key">enabled</text><text x="478" y="65" class="value">默认开</text><text x="18" y="83" class="copy">关掉停三类自动动作与请求级 429；手动入口仍在</text>
+      <text x="18" y="128" class="key">providerExcludes</text><text x="478" y="128" class="value">只挡 resume</text><text x="18" y="146" class="copy">精确、区分大小写；续写、待办与 429 不看它</text>
+    </g>
+    <g transform="translate(14 234)">
+      <rect width="496" height="244" rx="14" class="soft"/><text x="18" y="27" font-size="15" class="strong">自动续跑</text><rect x="414" y="10" width="64" height="24" rx="12" class="chip"/><text x="446" y="26" class="count">4 项</text>
+      <path d="M18 38.5H478M18 88.5H478M18 138.5H478M18 188.5H478" class="rule"/>
+      <text x="18" y="58" class="key">resumeDelayMs</text><text x="478" y="58" class="value">10s</text><text x="18" y="76" class="copy">瞬时失败后等 10 秒再起搏</text>
+      <text x="18" y="108" class="key">resumeCooldownMs</text><text x="478" y="108" class="value">120s</text><text x="18" y="126" class="copy">同一会话两次续跑的最小间隔</text>
+      <text x="18" y="158" class="key">maxResumes</text><text x="478" y="158" class="value">3</text><text x="18" y="176" class="copy">连续回合的续跑上限</text>
+      <text x="18" y="208" class="key">chainResumeDelayMs</text><text x="478" y="208" class="value">60s</text><text x="18" y="226" class="copy">链式失败跨出限流窗；旁路冷却</text>
+    </g>
+  </g>
+  <g transform="translate(600 146)">
+    <rect width="524" height="492" rx="20" class="panel"/><rect x="14" y="10" width="32" height="32" rx="10" class="tile"/>
+    <g transform="translate(21 17) scale(.75)" class="icon"><path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/></g>
+    <text x="58" y="32" font-size="17" class="strong">续写与收口</text><rect x="428" y="14" width="64" height="24" rx="12" class="chip"/><text x="460" y="30" class="count">8 项</text>
+    <g transform="translate(14 52)">
+      <rect width="496" height="170" rx="14" class="soft"/><text x="18" y="27" font-size="15" class="strong">截断续写</text><rect x="414" y="10" width="64" height="24" rx="12" class="chip"/><text x="446" y="26" class="count">3 项</text>
+      <path d="M18 38.5H478M18 80.5H478M18 122.5H478" class="rule"/>
+      <text x="18" y="54" class="key">continueDelayMs</text><text x="478" y="54" class="value">3s</text><text x="18" y="72" class="copy">max-tokens 收尾后 3 秒续写</text>
+      <text x="18" y="96" class="key">continueCooldownMs</text><text x="478" y="96" class="value">60s</text><text x="18" y="114" class="copy">两次续写之间的等待</text>
+      <text x="18" y="138" class="key">maxContinues</text><text x="478" y="138" class="value">3</text><text x="18" y="156" class="copy">连续回合的续写上限</text>
+    </g>
+    <g transform="translate(14 234)">
+      <rect width="496" height="244" rx="14" class="soft"/><text x="18" y="27" font-size="15" class="strong">待办收口</text><rect x="414" y="10" width="64" height="24" rx="12" class="chip"/><text x="446" y="26" class="count">5 项</text>
+      <path d="M18 38.5H478M18 78.5H478M18 118.5H478M18 158.5H478M18 198.5H478" class="rule"/>
+      <text x="18" y="53" class="key">resumeOnOpenTodos</text><text x="478" y="53" class="value">开</text><text x="18" y="71" class="copy">completed 但本回合清单未闭合时补跑</text>
+      <text x="18" y="93" class="key">unfinishedDelayMs</text><text x="478" y="93" class="value">5s</text><text x="18" y="111" class="copy">补跑前等 5 秒</text>
+      <text x="18" y="133" class="key">unfinishedCooldownMs</text><text x="478" y="133" class="value">120s</text><text x="18" y="151" class="copy">两次补跑的最小间隔</text>
+      <text x="18" y="173" class="key">maxUnfinished</text><text x="478" y="173" class="value">2</text><text x="18" y="191" class="copy">补跑配额；清单闭合才恢复</text>
+      <text x="18" y="213" class="key">unfinishedSteerMode</text><text x="478" y="213" class="value">关</text><text x="18" y="231" class="copy">改为同回合 steer；默认关</text>
+    </g>
+  </g>
+  <path d="M56 654.5H1124" class="rule"/>
+  <text x="590" y="678" text-anchor="middle" font-size="13" class="muted">14 个字段在下一次判定现读；requestRetry* 三项在卡外，改 config: 后重启。</text>
+</svg>

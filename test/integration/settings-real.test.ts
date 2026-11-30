@@ -1,7 +1,7 @@
 // 集成测试：**真 settings 装配**下的本插件设置契约。test/integration/loader-boot.test.ts
 // 的 settings 是记录下来桩——桩的 describe() 永远返回 []，宿主设置投影的形状漂移它接不住。
 // 这一台起真 profile + 真 Loader + 真 SettingsForms（真 config-editor / 真 settings 服务），
-// 钉三件事：volatile 十三项真投影、mutate 写路径经真 CAS、陈旧 revision 的机器冲突码。
+// 钉三件事：volatile 十四项真投影、mutate 写路径经真 CAS、陈旧 revision 的机器冲突码。
 // 装配样板照抄 dir-prep 的 settings-boot.test.ts（真件组合一致，条目换成本包）。
 import { afterEach, describe, it } from "vitest";
 import type { Context } from "@deepseek-ai/cordis";
@@ -40,6 +40,7 @@ const EXPECTED_VOLATILE_FIELDS = [
   "unfinishedDelayMs",
   "unfinishedCooldownMs",
   "maxUnfinished",
+  "unfinishedSteerMode",
 ] as const;
 
 interface Rig {
@@ -201,7 +202,7 @@ describe("真 settings 装配下的设置契约", () => {
     }
   });
 
-  it("describe() 投影本包命名空间：volatile 十三项在场且带真实默认值", async () => {
+  it("describe() 投影本包命名空间：volatile 十四项在场且带真实默认值", async () => {
     const rig = await start();
     const row = requireRow(rig.ctx, ENTRY_ID);
     const value = row.value as Record<string, unknown>;
@@ -247,7 +248,7 @@ describe("真 settings 装配下的设置契约", () => {
     const row = requireRow(rig.ctx, ENTRY_ID);
     const projected = Object.keys(row.value as Record<string, unknown>).toSorted();
     const declared = Object.keys(observed.capturedConfig ?? {}).toSorted();
-    // 十三项 volatile 全部双向在场：行 config 有默认、设置投影可编辑。
+    // 十四项 volatile 全部双向在场：行 config 有默认、设置投影可编辑。
     const declaredSet = new Set(declared);
     const projectedSet = new Set(projected);
     for (const field of EXPECTED_VOLATILE_FIELDS) {

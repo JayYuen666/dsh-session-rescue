@@ -12,7 +12,7 @@
 //
 // 纯函数、无 React、无 I/O——可单测。组件侧只做投影与 createElement。
 
-import { isRecord } from "@jayyuen66/dsh-plugin-shared/lib/record";
+import { isRecord } from "@jayyuen66/dsh-plugin-shared/tool";
 import { z } from "zod";
 
 /** host 状态快照的最小投影（来自官方 Remote 的 state 读取接口）。

@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1180" height="720" viewBox="0 0 1180 720" preserveAspectRatio="xMidYMid meet" overflow="hidden" font-size="12" class="dsh-rt" role="img" aria-labelledby="dsh-rt-title" aria-describedby="dsh-rt-desc" xml:lang="zh-CN">
+  <title id="dsh-rt-title">DSH 插件 · 恢复时间线 — 保守分类，闸内起搏</title>
+  <desc id="dsh-rt-desc">认不出的失败一律按永久处理；认得出的才有一次定时起搏。</desc>
+  <style>
+    .dsh-rt text{font-family:Inter,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC','Noto Sans SC',system-ui,sans-serif;letter-spacing:0}
+    .dsh-rt .rt-heading{fill:#f2f5fb;font-weight:700} .dsh-rt .rt-copy{fill:#d6deec;fill-opacity:.82}
+    .dsh-rt .rt-side{font-size:13px;font-weight:700} .dsh-rt .rt-number{fill:#fb7d95;font-weight:700;text-anchor:middle}
+    .dsh-rt .rt-panel{fill:#fff;fill-opacity:.045;stroke:#fff;stroke-opacity:.10;stroke-width:1}
+    .dsh-rt .rt-highlight{fill-opacity:.03;stroke:#fb7d95;stroke-opacity:.45;stroke-width:1.1}
+    .dsh-rt .rt-icon{fill:none;stroke:#fb7d95;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  </style>
+  <defs>
+    <linearGradient id="dsh-rt-bg" x2="100%" y2="100%"><stop offset="0" stop-color="#140c11"/><stop offset="1" stop-color="#0e0a10"/></linearGradient>
+    <linearGradient id="dsh-rt-accent"><stop offset="0" stop-color="#fb7d95"/><stop offset="1" stop-color="#7aaaff"/></linearGradient>
+    <linearGradient id="dsh-rt-top"><stop offset="0" stop-color="#fb7d95" stop-opacity=".55"/><stop offset=".5" stop-color="#7aaaff" stop-opacity=".55"/><stop offset="1" stop-color="#fb7d95" stop-opacity=".55"/></linearGradient>
+    <linearGradient id="dsh-rt-chip"><stop offset="0" stop-color="#fb7d95" stop-opacity=".16"/><stop offset="1" stop-color="#7aaaff" stop-opacity=".10"/></linearGradient>
+    <linearGradient id="dsh-rt-tile" x2="100%" y2="100%"><stop offset="0" stop-color="#fb7d95" stop-opacity=".20"/><stop offset="1" stop-color="#c2415f" stop-opacity=".24"/></linearGradient>
+    <radialGradient id="dsh-rt-glow-pink"><stop offset="0" stop-color="#fb7d95" stop-opacity=".22"/><stop offset="1" stop-color="#fb7d95" stop-opacity="0"/></radialGradient>
+    <radialGradient id="dsh-rt-glow-blue"><stop offset="0" stop-color="#7aaaff" stop-opacity=".14"/><stop offset="1" stop-color="#7aaaff" stop-opacity="0"/></radialGradient>
+    <pattern id="dsh-rt-grid" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M.5 34V.5H34" fill="none" stroke="#fff" stroke-opacity=".05"/></pattern>
+    <symbol id="dsh-rt-activity" viewBox="0 0 24 24"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></symbol>
+    <symbol id="dsh-rt-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="dsh-rt-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+    <symbol id="dsh-rt-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="dsh-rt-shield-alert" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4M12 16h.01"/></symbol>
+    <symbol id="dsh-rt-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></symbol>
+    <g id="dsh-rt-row-guides">
+      <circle cx="-28" cy="38" r="11" fill="#0b0d12" stroke="#fb7d95" stroke-width="2"/><rect x="16" y="8" width="24" height="24" rx="8" fill="url(#dsh-rt-tile)" stroke="#fb7d95" stroke-opacity=".28"/><path d="M506.5 8V68" stroke="#fff" stroke-opacity=".10"/>
+      <g fill="#fb7d95" fill-opacity=".8"><circle cx="44" cy="35" r="2.2"/><circle cx="44" cy="49" r="2.2"/><circle cx="44" cy="63" r="2.2"/><circle cx="528" cy="35" r="2.2"/><circle cx="528" cy="49" r="2.2"/></g>
+    </g>
+  </defs>
+  <g aria-hidden="true"><rect width="1180" height="720" fill="url(#dsh-rt-bg)"/><circle cx="1014.8" cy="0" r="330" fill="url(#dsh-rt-glow-pink)"/><circle cx="0" cy="720" r="300" fill="url(#dsh-rt-glow-blue)"/><rect width="1180" height="720" fill="url(#dsh-rt-grid)"/><rect width="1180" height="3" fill="url(#dsh-rt-top)" opacity=".9"/></g>
+  <text x="56" y="45" font-size="12.5" font-weight="700" fill="url(#dsh-rt-accent)">DSH 插件 · 恢复时间线</text>
+  <text x="56" y="83" font-size="31" class="rt-heading">保守分类，闸内起搏</text>
+  <text x="56" y="114" font-size="15" fill="#94a0b6" fill-opacity=".85">认不出的失败一律按永久处理；认得出的才有一次定时起搏。</text>
+  <g transform="translate(940 45)"><rect width="116" height="30" rx="15" fill="url(#dsh-rt-chip)" stroke="#fb7d95" stroke-opacity=".4"/><circle cx="16" cy="15" r="3.5" fill="#fb7d95"/><text x="29" y="19.5" font-size="12.5" font-weight="700" fill="#fb7d95">未知 → 永久</text></g>
+  <g transform="translate(1072 34)" aria-hidden="true"><rect width="52" height="52" rx="16" fill="url(#dsh-rt-tile)" stroke="#fb7d95" stroke-opacity=".28"/><use href="#dsh-rt-activity" xlink:href="#dsh-rt-activity" x="14" y="14" width="24" height="24" class="rt-icon"/></g>
+  <path d="M84 182V602" fill="none" stroke="#fb7d95" stroke-opacity=".35" stroke-width="6" stroke-linecap="round" aria-hidden="true"/>
+  <g transform="translate(112 144)">
+    <rect width="1012" height="76" rx="14" class="rt-panel"/><use href="#dsh-rt-row-guides" xlink:href="#dsh-rt-row-guides"/><circle cx="528" cy="63" r="2.2" fill="#fb7d95" fill-opacity=".8"/><text x="-28" y="42.5" class="rt-number">1</text>
+    <use href="#dsh-rt-search" xlink:href="#dsh-rt-search" x="20" y="12" width="16" height="16" class="rt-icon"/><text x="54" y="24" font-size="15" class="rt-heading">失败分类</text><text class="rt-copy"><tspan x="54" y="39">永久码先否决 · QUOTA 按证据拆分</tspan><tspan x="54" y="53">限速措辞 · 429 · 408/425 · 5xx 瞬时</tspan><tspan x="54" y="67">401/403 · 402 · 余额耗尽 → 永久</tspan></text>
+    <text x="538" y="24" class="rt-side" fill="#7aaaff">内置安全逻辑</text><text class="rt-copy"><tspan x="538" y="39">卡片上没有任何改分类的开关</tspan><tspan x="538" y="53">无法识别 → 永久，理由如实记录</tspan><tspan x="538" y="67">无 failure 面 → 永久</tspan></text>
+  </g>
+  <g transform="translate(112 228)">
+    <rect width="1012" height="76" rx="14" class="rt-panel rt-highlight"/><use href="#dsh-rt-row-guides" xlink:href="#dsh-rt-row-guides"/><circle cx="528" cy="63" r="2.2" fill="#fb7d95" fill-opacity=".8"/><text x="-28" y="42.5" class="rt-number">2</text>
+    <use href="#dsh-rt-refresh" xlink:href="#dsh-rt-refresh" x="20" y="12" width="16" height="16" class="rt-icon"/><text x="54" y="24" font-size="15" class="rt-heading">排期注入</text><text class="rt-copy"><tspan x="54" y="39">调度器状态机：单待办 · 冷却</tspan><tspan x="54" y="53">链式例外：自己的回合再失败绕过冷却</tspan><tspan x="54" y="67">发送失败（传输类）→ 挂起 + 重连补发</tspan></text>
+    <text x="538" y="24" class="rt-side" fill="#fb7d95">自动 · role:user</text><text class="rt-copy"><tspan x="538" y="39">resume / continue / unfinished 三类消息</tspan><tspan x="538" y="53">消息 id session-rescue-&lt;ts&gt;-&lt;seq&gt;</tspan><tspan x="538" y="67">配额按 kind；成功回合清零 resume/continue</tspan></text>
+  </g>
+  <g transform="translate(112 312)">
+    <rect width="1012" height="76" rx="14" class="rt-panel"/><use href="#dsh-rt-row-guides" xlink:href="#dsh-rt-row-guides"/><text x="-28" y="42.5" class="rt-number">3</text>
+    <use href="#dsh-rt-users" xlink:href="#dsh-rt-users" x="20" y="12" width="16" height="16" class="rt-icon"/><text x="54" y="24" font-size="15" class="rt-heading">手动路径</text><text class="rt-copy"><tspan x="54" y="39">回合尾动作 + dock 横幅</tspan><tspan x="54" y="53">停止并重问：宿主路径与客户端回退</tspan><tspan x="54" y="67">继续中断的回合（仅孤儿回合）</tspan></text>
+    <text x="538" y="24" class="rt-side" fill="#4ed17e">不走分类、不耗配额</text><text class="rt-copy"><tspan x="538" y="39">两条 reask 路径都汇入 inbox prepend</tspan><tspan x="538" y="53">cancel 被拒仍入队，半成功告警</tspan></text>
+  </g>
+  <g transform="translate(112 396)">
+    <rect width="1012" height="76" rx="14" class="rt-panel"/><use href="#dsh-rt-row-guides" xlink:href="#dsh-rt-row-guides"/><text x="-28" y="42.5" class="rt-number">4</text>
+    <use href="#dsh-rt-activity" xlink:href="#dsh-rt-activity" x="20" y="12" width="16" height="16" class="rt-icon"/><text x="54" y="24" font-size="15" class="rt-heading">请求级 429 瀑布</text><text class="rt-copy"><tspan x="54" y="39">先问下游官方 llm-retry</tspan><tspan x="54" y="53">再走自己的阶梯：Retry-After → 上限 30 秒</tspan><tspan x="54" y="67">超过 requestRetryMax（5）→ 终态</tspan></text>
+    <text x="538" y="24" class="rt-side" fill="#7aaaff">同回合重发</text><text class="rt-copy"><tspan x="538" y="39">只接限速族；5xx 留给 llm-retry</tspan><tspan x="538" y="53">计数在回合关闭时清零</tspan></text>
+  </g>
+  <g transform="translate(112 480)">
+    <rect width="1012" height="76" rx="14" class="rt-panel"/><use href="#dsh-rt-row-guides" xlink:href="#dsh-rt-row-guides"/><text x="-28" y="42.5" class="rt-number">5</text>
+    <use href="#dsh-rt-shield-alert" xlink:href="#dsh-rt-shield-alert" x="20" y="12" width="16" height="16" class="rt-icon"/><text x="54" y="24" font-size="15" class="rt-heading">触发前闸门</text><text class="rt-copy"><tspan x="54" y="39">触发前复核：idle · 收件箱 · 更新轮</tspan><tspan x="54" y="53">goal 接管裁决 · Schedule 一律让路</tspan><tspan x="54" y="67">aborted / interrupted 回合不排期</tspan></text>
+    <text x="538" y="24" class="rt-side" fill="#f7ad31">否决零成本</text><text class="rt-copy"><tspan x="538" y="39">providerExcludes 只挡 resume</tspan><tspan x="538" y="53">被否决的触发不耗配额也不进冷却</tspan></text>
+  </g>
+  <g transform="translate(112 564)">
+    <rect width="1012" height="76" rx="14" class="rt-panel"/><use href="#dsh-rt-row-guides" xlink:href="#dsh-rt-row-guides"/><text x="-28" y="42.5" class="rt-number">6</text>
+    <use href="#dsh-rt-send" xlink:href="#dsh-rt-send" x="20" y="12" width="16" height="16" class="rt-icon"/><text x="54" y="24" font-size="15" class="rt-heading">上报与兑付</text><text class="rt-copy"><tspan x="54" y="39">类别：transient / unclassified / max-tokens</tspan><tspan x="54" y="53">同一 provider 真正跑完一个回合才 pass</tspan><tspan x="54" y="67">signature 按 provider 归一</tspan></text>
+    <text x="538" y="24" class="rt-side" fill="#7aaaff">Remote 状态</text><text class="rt-copy"><tspan x="538" y="39">sessionRescue 七个方法</tspan><tspan x="538" y="53">重试预设：default/enhanced/always/off/custom</tspan></text>
+  </g>
+  <g transform="translate(56 652)"><rect width="1068" height="44" rx="14" fill="#fff" fill-opacity=".03" stroke="#fff" stroke-opacity=".07"/><rect x="16" y="10" width="3" height="24" rx="1.5" fill="url(#dsh-rt-accent)"/><text x="32" y="27" font-size="13.5" class="rt-copy">宿主侧不写文件、不发请求；内存有界（200 会话 · 64 挂起 · 64 待兑 pass · 200 开关台账）。</text></g>
+</svg>

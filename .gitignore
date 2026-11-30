@@ -5,7 +5,6 @@ node_modules/
 # 于是 src/ 或 lib/ 里将来出现同名源码也会被一起忽略，而且不会有任何提示。
 /client.js
 /host.js
-/types/
 /coverage/
 /.tmp/
 

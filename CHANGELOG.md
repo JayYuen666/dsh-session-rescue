@@ -4,6 +4,14 @@
 [语义化版本](https://semver.org/lang/zh-CN/)。这里的偏离是刻意的：版本标题不写发布日期，
 各版发布时间以 npm registry 为准（`npm view <包名> time` 取得到）。
 
+## 0.1.19
+
+shared 经 catalog 抬到 `^0.3.1`：运行期入口收敛为 `./tool` / `./client`，本仓导入全部迁移，host 构建经 `toolImportTransform` 拆分 `/tool`；client 仍按 `dsh.client.external` 外置 `/client`。设置卡的草稿与越界字段状态改由 shared 的 `useCardDraft` 统一提供，`src/card-invalid.ts` 只保留保存条的摆放，原先对 `useInvalidFields` 的直接再导出删除；Remote 读取器接入 `parseOrThrow` / `remoteMounterOf`。devDependencies 补 `dsh-fs-patch`、`dsh-output-retention` 与 `@rolldown/plugin-transform-imports`（peer 同步）。恢复策略、重发/续写行为与设置项不变；另按 alpha.3 对齐官方默认码表（补 `INVALID_TOOL_ARGUMENTS`），并让 provider 重试档位读写覆盖 provider row 的根 `retryPolicy`。
+
+发布面不再随包发 `types/` 声明：`exports["."]` 回到纯运行期映射，`files` 与 `prepare` 去掉声明链，`build-types.mjs`、`tsconfig.types.json` 与声明相关用例一并退役；新增 `tsconfig.host.json` 接管宿主侧的“无 DOM”检查。插件是终端产物，宿主按包名载入 `host.js` / `client.js`，没有 TypeScript 消费方。
+
+- 客户端的样式注入迁到 `meta.stylesheets`，客户端不再自行追加 `<style>` 节点。
+
 ## 0.1.18
 
 宿主基线切到 `dsh 0.2.3-alpha.2`（Node `^24.22.3 || >=26.13.1`），shared 经 catalog 抬到 `^0.2.13`。`llm-deepseek-api-key` 在 alpha.2 新增 `DeepSeekAuth` 注入后，集成与 E2E 台架（agent-loop / abort-semantics / goal-round / rescue-loop）统一补挂官方 `DeepSeekAuth`；devDependencies 补 `@deepseek-ai/dsh-deepseek-auth` 与 `@deepseek-ai/dsh-client-ui-session-status`。设置卡随 shared v3 视觉层更新，并新增 `RescuePanelSection` 会话面板段：避让官方 SessionStatus、保留 `latestActions`，客户端工厂/隐藏/空树/分支用例与双语文案同步。

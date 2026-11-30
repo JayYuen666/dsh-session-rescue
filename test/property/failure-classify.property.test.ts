@@ -34,7 +34,14 @@ const PERMANENT_CODES = [
 ];
 
 /** 限速族 code（文档：provider 明确说了「是哪一类瞬时」）。 */
-const RATE_CODES = ["RATE_LIMIT", "SERVER", "TIMEOUT", "TRANSPORT", "EMPTY_RESPONSE"];
+const RATE_CODES = [
+  "RATE_LIMIT",
+  "SERVER",
+  "TIMEOUT",
+  "TRANSPORT",
+  "EMPTY_RESPONSE",
+  "INVALID_TOOL_ARGUMENTS",
+];
 
 /** 「余额真耗尽」的自然语言说法（只用文档承诺的那三种形态：insufficient+配额名 /
  *  余额或额度+exhausted|depleted / out of+额度或预算。造一句「credits are insufficient」

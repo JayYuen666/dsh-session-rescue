@@ -28,7 +28,14 @@ function rowOf(
 }
 
 // 期望值独立写死（与 host.test.ts 对 host 侧的钉、client-ui.test.ts 对 UI 的钉同源）。
-const DEFAULT_CODES = ["EMPTY_RESPONSE", "RATE_LIMIT", "SERVER", "TIMEOUT", "TRANSPORT"];
+const DEFAULT_CODES = [
+  "EMPTY_RESPONSE",
+  "INVALID_TOOL_ARGUMENTS",
+  "RATE_LIMIT",
+  "SERVER",
+  "TIMEOUT",
+  "TRANSPORT",
+];
 const ENHANCED_CODES = [...DEFAULT_CODES, "QUOTA"];
 
 describe("isPresetShape 判据矩阵（免检形状）", () => {

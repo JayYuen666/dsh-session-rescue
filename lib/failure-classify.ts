@@ -5,7 +5,7 @@
  */
 
 import type { LlmFailure } from "@deepseek-ai/dsh-llm";
-import { isRecord } from "@jayyuen66/dsh-plugin-shared/lib/record";
+import { isRecord } from "@jayyuen66/dsh-plugin-shared/tool";
 
 /** harness `LlmFailure` 的本插件读取接口子集：字段名与类型逐位取自官方声明
  *  （`message`/`code`/`status`/`providerRetryAfterMs`/`requestId`/`offloadImages`），
@@ -105,7 +105,7 @@ interface FailureInfo {
   status: number;
   text: string;
   /** 官方 `LlmFailure.providerRetryAfterMs`：provider **自己说了什么时候再来**
-   *  （适配器读 `retry-after` 与 code 无关，llm-deepseek/src/transport.ts:38-42）。 */
+   *  （适配器读 `retry-after` 与 code 无关，llm-deepseek/src/transport.ts）。 */
   retryAfterMs: number | undefined;
 }
 
@@ -136,7 +136,7 @@ function providerSaidWhen(retryAfterMs: number | undefined): boolean {
 
 /** QUOTA 码单独成判，且必须**先于**裸 HTTP 状态判定：真宿主把「额度到了」也交回 429
  *  （集成用例实测 `{ code:"QUOTA", status:429, message:"…insufficient quota" }`；
- *  出处 llm-deepseek/src/transport.ts:30 的 `isQuotaExceededError(detail) || status === 402`）。
+ *  出处 llm-deepseek/src/transport.ts 的 `isQuotaExceededError(detail) || status === 402`）。
  *  让 `status===429` 那条捷径先命中，等于给一个重试绝不可能变好的失败反复补发回合，
  *  还会往 lesson-loop 写入一条「退避重试」的错误教训。
  *
@@ -146,7 +146,7 @@ function providerSaidWhen(retryAfterMs: number | undefined): boolean {
  *    - 余额型耗尽：`insufficient quota` / `insufficient balance` / `out of credits`——
  *      重试永远不会变好。
  *  所以次序是：限速字样 → 瞬时；provider 给了再来时刻 → 瞬时（信任它的显式表态，
- *  适配器读 `retry-after` 与 code 无关，见 transport.ts:38-42）；余额耗尽字样 → 永久；
+ *  适配器读 `retry-after` 与 code 无关，见 transport.ts）；余额耗尽字样 → 永久；
  *  剩下带 429 的（只有 quota 字样、没有余额措辞）→ 按窗口型瞬时；无状态码的 → 永久。 */
 function quotaVerdict(text: string, retryAfterMs: number | undefined, status: number): Verdict {
   if (RATE_LIMIT_TEXT.test(text)) {
@@ -170,8 +170,8 @@ function quotaVerdict(text: string, retryAfterMs: number | undefined, status: nu
 const TRANSIENT_STATUS = new Set([408, 425]);
 const BILLING_STATUS = 402;
 
-/** 少数 code 路由（RATE_LIMIT/SERVER/TIMEOUT/TRANSPORT/EMPTY_RESPONSE/STREAM_CLOSED/
- *  MALFORMED_RESPONSE → 瞬时；QUOTA 已由 quotaVerdict 先判，其余交回后续模式判断）。
+/** 少数 code 路由（RATE_LIMIT/SERVER/TIMEOUT/TRANSPORT/EMPTY_RESPONSE/INVALID_TOOL_ARGUMENTS/
+ *  STREAM_CLOSED/MALFORMED_RESPONSE → 瞬时；QUOTA 已由 quotaVerdict 先判，其余交回后续模式判断）。
  *  这一组与官方 `LLM_FAILURE_CODES` 里标 `retryChoice` 的非 QUOTA 码逐一对应。 */
 function specialCodeVerdict(code: string): Verdict | null {
   if (
@@ -180,6 +180,7 @@ function specialCodeVerdict(code: string): Verdict | null {
     code === "TIMEOUT" ||
     code === "TRANSPORT" ||
     code === "EMPTY_RESPONSE" ||
+    code === "INVALID_TOOL_ARGUMENTS" ||
     code === "STREAM_CLOSED" ||
     code === "MALFORMED_RESPONSE"
   ) {

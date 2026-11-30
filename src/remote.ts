@@ -1,6 +1,6 @@
 // src/remote.ts —— 设置卡读写**宿主侧接续状态**的入口（官方 Typert Remote 的消费端）。
 //
-// 七条 HTTP 端点的方法版：state / cancel / toggle / resume / reask / retryProviders / retryPolicy。
+// 这七个方法对应本包此前的七条 HTTP 端点：state / cancel / toggle / resume / reask / retryProviders / retryPolicy。现在没有自己的 HTTP 路由。
 // descriptor 手写、参数走 strict 形状校验，结果走 src-json；宿主侧由源模式按方法签名
 // 推参数名。`remote` 是可选读取接口：没有它时卡片照常渲染，只把数据那一栏显示为读不到。
 import type {
@@ -8,7 +8,8 @@ import type {
   RemoteResult,
   TypertCodec,
 } from "@deepseek-ai/dsh-typert-protocol";
-import { isRecord } from "@jayyuen66/dsh-plugin-shared/client";
+import { isRecord, parseOrThrow, remoteMounterOf } from "@jayyuen66/dsh-plugin-shared/client";
+import type { RemoteHost, RemoteMounter } from "@jayyuen66/dsh-plugin-shared/client";
 import { z } from "zod";
 
 const RESCUE_NAMESPACE = "sessionRescue";
@@ -20,14 +21,6 @@ const RESCUE_SERVICE_KEY = `${REMOTE_SERVICE}.${RESCUE_NAMESPACE}`;
 const PACKAGE_NAME = "@jayyuen66/dsh-session-rescue";
 
 /** strict codec 的统一出口：失败交给 zod 的 `prettifyError`，读到的是一份带字段路径的说明。 */
-function parseOrThrow<Result>(schema: z.ZodType<Result>, value: unknown): Result {
-  const parsed = schema.safeParse(value);
-  if (!parsed.success) {
-    throw new TypeError(z.prettifyError(parsed.error));
-  }
-  return parsed.data;
-}
-
 // 空串要在这里挡掉：宿主侧那几个方法都按 sessionId 查表，空串永远查不到，
 // 返回的却是一条「找不到该会话」的业务失败，读起来像是会话没了而不是入参错了。
 const SESSION_MESSAGE = "session request requires a non-empty string sessionId";
@@ -84,7 +77,7 @@ const SESSION_CODEC: TypertCodec<{ sessionId: string }> = {
   typeSymbol: `${PACKAGE_NAME}#session-request`,
   create: () => ({
     parse(value: unknown): { sessionId: string } {
-      return parseOrThrow(SESSION_SCHEMA, value);
+      return parseOrThrow(SESSION_SCHEMA, value, z.prettifyError);
     },
   }),
 };
@@ -94,7 +87,7 @@ const POLICY_CODEC: TypertCodec<PolicyRequest> = {
   typeSymbol: `${PACKAGE_NAME}#policy-request`,
   create: () => ({
     parse(value: unknown): PolicyRequest {
-      return parseOrThrow(POLICY_SCHEMA, value);
+      return parseOrThrow(POLICY_SCHEMA, value, z.prettifyError);
     },
   }),
 };
@@ -104,7 +97,7 @@ const REASK_CODEC: TypertCodec<ReaskRequest> = {
   typeSymbol: `${PACKAGE_NAME}#reask-request`,
   create: () => ({
     parse(value: unknown): ReaskRequest {
-      return parseOrThrow(REASK_SCHEMA, value);
+      return parseOrThrow(REASK_SCHEMA, value, z.prettifyError);
     },
   }),
 };
@@ -190,17 +183,6 @@ export interface RescueReader {
   ) => Promise<unknown>;
 }
 
-interface RemoteHost {
-  get?: (name: string, strict?: boolean) => unknown;
-}
-
-interface RemoteMounter {
-  $mount: (contribution: {
-    package: string;
-    descriptors: readonly InvocationDescriptor[];
-  }) => Promise<unknown>;
-}
-
 interface RescueNamespace {
   state: () => Promise<RemoteResult<unknown>>;
   cancel: (request: { sessionId: string }) => Promise<RemoteResult<unknown>>;
@@ -211,9 +193,6 @@ interface RescueNamespace {
   retryProviders: () => Promise<RemoteResult<unknown>>;
   retryPolicy: (request: PolicyRequest) => Promise<RemoteResult<unknown>>;
 }
-
-const isMounter = (value: unknown): value is RemoteMounter =>
-  isRecord(value) && typeof value["$mount"] === "function";
 
 const isNamespace = (value: unknown): value is RescueNamespace =>
   isRecord(value) &&
@@ -261,7 +240,7 @@ function buildRescueReader(ctx: RemoteHost, remote: RemoteMounter): RescueReader
     }
     return namespace;
   };
-  // 七个端点共用的那段「取命名空间 → 调用 → unwrap」：模板只剩一次，新增/删除端点时
+  // 七个方法共用的那段「取命名空间 → 调用 → unwrap」：模板只剩一次，新增/删除方法时
   // 不会漏掉其中一步（少 unwrap 会把 {ok:false} 当成功值交给调用方，少 namespaceOf 就
   // 直接调到一个还没挂上的对象）。每个端点的差异只剩「调哪个方法、传什么参数」。
   const invoke = async (
@@ -296,6 +275,8 @@ function buildRescueReader(ctx: RemoteHost, remote: RemoteMounter): RescueReader
 
 /** 造读取器；当前部署没有远程通道时 undefined（卡片只显示读不到）。 */
 export function createRescueReader(ctx: RemoteHost): RescueReader | undefined {
-  const remote = ctx.get?.(REMOTE_SERVICE);
-  return isMounter(remote) ? buildRescueReader(ctx, remote) : undefined;
+  // strict=true 与收编前 `ctx.get?.(REMOTE_SERVICE)` 的默认语义一致；false 会把尚未
+  // 激活的 provider 也当成可用读面。
+  const remote = remoteMounterOf(ctx, true);
+  return remote === undefined ? undefined : buildRescueReader(ctx, remote);
 }

@@ -28,9 +28,9 @@ interface MockAgent {
   followup: (message: unknown) => void;
   followupCalls: unknown[];
 }
-/** 0.1.7 的 settings 宿主服务（installed dsh-settings/lib/types/index.d.ts）：
+/** 当前的 settings 宿主服务（installed dsh-settings/lib/types/index.d.ts）：
  *  `register`/`get`/`installSection` 已被宿主移除（命名空间改按 profile 条目 id
- *  隐式注册），只剩 describe(:96) / mutate(:114) / configure(:80) 三件。 */
+ *  隐式注册），只剩 describe / mutate / configure 三件。 */
 interface MockSettings {
   describe: () => readonly { ns: string; value: unknown }[];
   mutate: (ns: string, ops: unknown[]) => Promise<void>;

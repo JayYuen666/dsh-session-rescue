@@ -119,7 +119,7 @@ function releaseTimer(rec: SessionRecord): void {
 
 /** 会话记录上限：长驻进程防 Map 无界膨胀（每条记录很小，但会话数会一直涨）。
  *  超限时淘汰最旧的"空闲"记录（无 pending、无挂载定时器——有定时器的记录
- *  绝不淘汰，否则定时器泄漏）。与 quality-gate(50)/ctx-observe(200) 同一纪律。 */
+ *  绝不淘汰，否则定时器泄漏）。与同类实现的会话上限纪律一致。 */
 export const MAX_SESSIONS = 200;
 
 export class ResumeScheduler {
@@ -430,7 +430,7 @@ export class ResumeScheduler {
 
   /** 记录「本会话这一轮的终态已处理过」。返回 false = 这一轮并不比上次处理的更新，
    *  即**旧轮重放**：真宿主在 `turn/start` 或 `turn/end` 写到磁盘失败的支线上照样会走一次
-   *  `agent/status → idle`（packages/core/agent-loop/src/agent.ts:307-309 与 :388-389，
+   *  `agent/status → idle`（packages/core/agent-loop/src/agent.ts 两处，
    *  前者根本不写任何回合边界行），而读侧只能取「日志里最后一条 turn/end」。
    *  没有这道水位就会拿上一轮的旧终态再走一遍：`onSuccess` 把配额复位成「那一轮真跑
    *  成功了」，`max-tokens` 还会为一条已经续写过的截断再排一次注入。 */

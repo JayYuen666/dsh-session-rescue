@@ -5,7 +5,7 @@
  *   nodes / turnEnds / runningCalls   ← useChat((c) => c.legacy)
  *   running / removed ← useSession((s) => ...)
  * installed 的 `SessionSnapshot`（dsh-api-session-controller 的
- * client/contract/snapshot.d.ts:58）没有 nodes 字段；chat-recovery 因从 useSession
+ * client/contract/snapshot.d.ts）没有 nodes 字段；chat-recovery 因从 useSession
  * 读 nodes 而损坏 —— 禁止复制它的数据源假设。
  *
  * 双模式消费：

@@ -26,7 +26,7 @@
  *  判别键不在此列：比较用的是 event-fields.ts 里逐枚 `satisfies` 进官方
  *  `SessionEvent` 键联合的常量，键名漂移编译期红。 */
 
-import { fieldOf } from "@jayyuen66/dsh-plugin-shared/lib/record";
+import { fieldOf } from "@jayyuen66/dsh-plugin-shared/tool";
 import {
   directStr,
   nestedStr,

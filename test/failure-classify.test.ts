@@ -26,13 +26,14 @@ const EMPTY_RESPONSE_TEXT_LITERAL = "Provider returned an empty response";
 const BAIDU_WINDOW_MESSAGE = "Allocated quota exceeded, please increase your quota limit.";
 
 describe("classifyFailure（失败分类：瞬时/永久）", () => {
-  it("瞬时：标准码 RATE_LIMIT/SERVER/TIMEOUT/TRANSPORT/EMPTY_RESPONSE/STREAM_CLOSED/MALFORMED_RESPONSE", () => {
+  it("瞬时：标准码 RATE_LIMIT/SERVER/TIMEOUT/TRANSPORT/EMPTY_RESPONSE/INVALID_TOOL_ARGUMENTS/STREAM_CLOSED/MALFORMED_RESPONSE", () => {
     for (const code of [
       "RATE_LIMIT",
       "SERVER",
       "TIMEOUT",
       "TRANSPORT",
       "EMPTY_RESPONSE",
+      "INVALID_TOOL_ARGUMENTS",
       "STREAM_CLOSED",
       "MALFORMED_RESPONSE",
     ]) {

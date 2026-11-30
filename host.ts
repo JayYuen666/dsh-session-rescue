@@ -45,11 +45,11 @@
 // 既没有 .volatile()，解析出来的也仍是普通值，设置卡写进去的值永远读不到）。
 // @deepseek-ai/* 里另有**一处**值导入：`@deepseek-ai/dsh-brand` 的 `brandString`。注入消息
 // 要过官方 `Agent["followup"](message: UserMessage)`，而 `UserMessage.id` 带官方类型品牌
-// `MessageId`（dsh-llm/lib/types/brand.d.ts:14 `Branded<'MessageId'>`），type-only 面没有任何
+// `MessageId`（dsh-llm/lib/types/brand.d.ts 的 `Branded<'MessageId'>`），type-only 面没有任何
 // 能把普通串标成它的函数、`as` 又被 lint 的 typescript/no-unsafe-type-assertion 禁掉——唯一合法送法就是官方
-// 自己的 `brandString`（同包 lib/types/index.d.ts:28）。它是恒等函数，且 dsh-brand 自述
+// 自己的 `brandString`（同包 lib/types/index.d.ts）。它是恒等函数，且 dsh-brand 自述
 // "owns no runtime identity or mutable state, so independently installed copies produce
-// interchangeable values"（同文件 :9-10）。本仓据此把它落在 dependencies、
+// interchangeable values"（同文件）。本仓据此把它落在 dependencies、
 // 产物留 @deepseek-ai/dsh-brand 裸说明符；放 devDependencies 时 rolldown 会把函数体内联进
 // host.js（client 半的外置清单只认 react 家族、zod 与 shared 的 client 行，dsh-brand 不在其列；
 // 本仓 client 代码不导入它——见 test/ 里的说明）。
@@ -62,8 +62,8 @@ import { brandString } from "@deepseek-ai/dsh-brand";
 import type { Context, Events, Fiber, Volatile } from "@deepseek-ai/cordis";
 // 结构类型全部钉回官方声明：`Agent`/`Inbox` 出自 @deepseek-ai/dsh-agent（安装态
 // lib/types/runtime-types.d.ts，Agent 的成员由 `declare module './types.ts'` 增强挂上：
-// options :141、session :143、inbox :145、status :147、followup :192），`Session` 出自
-// @deepseek-ai/dsh-session（lib/types/index.d.ts：id :154、header :150、snapshotEvents :224）。
+// options、session、inbox、status、followup），`Session` 出自
+// @deepseek-ai/dsh-session（lib/types/index.d.ts：id、header、snapshotEvents）。
 // 这两个包都只是类型依赖（type-only + 一处 dsh-brand 值导入，见文件头）。
 import type { Agent, AgentRegistry, Inbox } from "@deepseek-ai/dsh-agent";
 import type { Session, SessionEvent, SessionId } from "@deepseek-ai/dsh-session";
@@ -103,23 +103,31 @@ import {
   LOCALE_SETTINGS_NAMESPACE,
   messagesFor,
   resolveLocalePreference,
-} from "@jayyuen66/dsh-plugin-shared/lib/locale";
+  settleLessonCall,
+  markRemote,
+  fieldOf,
+  hasMethods,
+  isRecord,
+  isSettingsConflict,
+  claimInstance,
+} from "@jayyuen66/dsh-plugin-shared/tool";
+import {
+  addPiAiRetrySources,
+  retrySourceFromRow,
+  type ConfigurableProviderEntry,
+  type RetryProviderSource,
+} from "./lib/retry-provider-sources.ts";
 
 // client 读取接口走官方 Remote（旧 HTTP 数据那一栏已删除）。
 // lesson bus 统一处理：lesson-loop 的 report/pass 已异步落库（返回 Promise），只包一层同步
 // try/catch 抓不到 rejection——失败既被静默吞掉又给宿主进程留一枚未处理拒绝。
 // 同步抛错与异步拒绝共用这一个返回路径（三个包的调用点降级规则一致）。
-import { settleLessonCall } from "@jayyuen66/dsh-plugin-shared/lib/lesson-bus";
-import { markRemote } from "@jayyuen66/dsh-plugin-shared/lib/remote-marker";
-import { fieldOf, hasMethods, isRecord } from "@jayyuen66/dsh-plugin-shared/lib/record";
-import { isSettingsConflict } from "@jayyuen66/dsh-plugin-shared/lib/errors";
 // 双路径装载的自保：dshmarket 运行期热装时会在 `<profile>/.dsh-market/` 下造一棵它自己的
 // Include 子树（条目 id 形如 `mkt-<包>`），把同一份 host.js 再挂一次；而 profile 的
 // `dsh.profile.bundles` 那条 bundle 行仍会被宿主按 patch 重新组装。于是同一个进程里
 // `apply` 跑两遍，第二次的注册面（这里是 Typert Remote 的「构造即注册」）撞「同名已注册」
 // 而抛，那条 fiber 落 failed —— 用户在插件页看到「启动失败」。抢这把锁把第二遍挡在
 // 注册面之外；锁随在册那一份的 fiber 卸载自动释放，所以后续装配仍能抢到。
-import { claimInstance } from "@jayyuen66/dsh-plugin-shared/lib/instance-lock";
 
 const PLUGIN_NAME = "session-rescue";
 /**
@@ -162,10 +170,10 @@ const RESCUE_SOURCE_KIND = "plugin:session-rescue";
 /** 本包是那两条注入消息的 **producer**，按官方政策在自己的模块里声明自己的 source.kind：
  *  `@deepseek-ai/dsh-llm` 的 `MessageSourceMap` 注释明写 "each producer declares its own
  *  `kind` in its own module; there is no shared catch-all `plugin` kind"（安装态
- *  lib/types/message.d.ts:96-97），宿主自带插件正是这个写法（dsh-agent 的
- *  lib/types/model-selection.d.ts:7-13 往同一张表里挂 `'model-selection'`）。
- *  `Agent["followup"](message: UserMessage)` 的入参形状（`UserMessage` :144 继承
- *  `MessageBase.source: MessageSource` :132，而 `MessageSource` 就是这张表的价值联合 :122）
+ *  lib/types/message.d.ts），宿主自带插件正是这个写法（dsh-agent 的
+ *  lib/types/model-selection.d.ts 往同一张表里挂 `'model-selection'`）。
+ *  `Agent["followup"](message: UserMessage)` 的入参形状（`UserMessage` 继承
+ *  `MessageBase.source: MessageSource`，而 `MessageSource` 就是这张表的价值联合）
  *  因此**由本声明给出**，两个注入点不再靠本地 `followup: (message: unknown) => void` 假装它不存在。 */
 declare module "@deepseek-ai/dsh-llm" {
   interface MessageSourceMap {
@@ -256,28 +264,28 @@ const MAX_TRANSIENT_PASS_PENDING = 64;
 
 /**
  * 会话事件流的本插件读取接口：**官方 `Session` 的成员投影**
- * （@deepseek-ai/dsh-session 安装态 `lib/types/index.d.ts`：`get id(): SessionId` :154、
- * `readonly header: SessionHeader` :150、
- * `snapshotEvents(fromSeq?: SessionLogOffset, toSeqExclusive?: SessionLogOffset): readonly SessionEvent[]` :224）。
+ * （@deepseek-ai/dsh-session 安装态 `lib/types/index.d.ts`：`get id(): SessionId`、
+ * `readonly header: SessionHeader`、
+ * `snapshotEvents(fromSeq?: SessionLogOffset, toSeqExclusive?: SessionLogOffset): readonly SessionEvent[]`）。
  * 三个成员的形状一位都不再本地复述——官方换形状就编译不过。
  *
  * `Session` 是**名义类**（`private log` 等私有字段让它按名义比较），所以只 `Pick` 成员、
  * 绝不取整类：整类当作类型会把任何非宿主 `new` 的对象在编译期拒掉，而本包读它只要这三个成员
- * （quality-gate/host.ts:151-152 同形）。
+ * （quality-gate/host.ts 同形）。
  *
  * - `id` 保持**必选**（与官方一致）：本插件把调度器、每会话开关、请求级重试计数、
  *   pass 台账、`agents.get()` 反查全部键在这枚 id 上，缺席时没有任何合法降级可走；
  *   写成可缺失会在五处读取上各凭空长出一条宿主永不可能交付的兜底分支，而本包的
  *   100% 的分支覆盖阈值正好不收这种测不到的分支。
  *   类型品牌是**单向**的：`SessionId` 读出来当 string 用（Map/Set 键、日志插值）不受影响。
- * - `header` / `snapshotEvents` 官方都是必选成员（:150 / :224，:142-149 还写明宿主自己
+ * - `header` / `snapshotEvents` 官方都是必选成员（同文件还写明宿主自己
  *   new 的 Session 一定合成一份最小 header 故 `header` 恒在位），但这里收的是**跨进程
  *   边界送来的宿主对象**，在位与否只能运行时判（`hasEventReader` 的 typeof 守卫、
  *   `agent.session.header?.cwd`）。官方类型描述宿主**承诺**什么，守卫负责宿主**交付**什么。
- *   `SessionHeader.cwd` 官方即 `readonly cwd?: string`（types.d.ts:69），读法不变。
+ *   `SessionHeader.cwd` 官方即 `readonly cwd?: string`（types.d.ts），读法不变。
  *
  * `snapshotEvents` 的返回就此绑成官方 `readonly SessionEvent[]`（那枚 `@deprecated`
- * "new calls are prohibited" :218-219 也一并进来，见 readEvents 里带理由的 lint 豁免）。
+ * "new calls are prohibited" 也一并进来，见 readEvents 里带理由的 lint 豁免）。
  * 它现在只服务**回退扫描**（主路径是 lib/turn-facts.ts 的投影读）；`readEvents` 的返回
  * 注解绑同一官方联合（观察 cut 就是这份类型），下游读取器仍按 `unknown` 逐字段守卫
  * （lib/turn-facts.ts 的 `typeOf` / `numIn` / `sourceKindOf`）：日志条目跨版本缺字段是
@@ -288,16 +296,16 @@ export type SessionEventsLike = Pick<Session, "id"> &
 
 /**
  * agent/error 与 agent/status 载荷里本插件要用的 agent 面：**官方 `Agent` 的成员投影**
- * （@deepseek-ai/dsh-agent 安装态 `lib/types/types.d.ts:13` 的 `readonly id: SessionId`，
+ * （@deepseek-ai/dsh-agent 安装态 `lib/types/types.d.ts` 的 `readonly id: SessionId`，
  * 加上 `lib/types/runtime-types.d.ts` 以 `declare module './types.ts'` 官方增强挂上的成员：
- * `options: AgentOptions` :141、`session: Session` :143、`inbox: Inbox` :145、
- * `status: AgentStatus` :147、`followup(message: UserMessage): void` :192）。
+ * `options: AgentOptions`、`session: Session`、`inbox: Inbox`、
+ * `status: AgentStatus`、`followup(message: UserMessage): void`）。
  * 字段类型全部由 `Pick` / 索引访问取，本文件不复述任何形状：
  * - `id` 就此是带官方类型品牌的 `SessionId`，`followup` 就此是官方的
  *   `(message: UserMessage) => void`——本地重述写成 `(message: unknown) => void`，等于让
  *   注入载荷的形状由本包自说自话（真正的形状见下方 MessageSourceMap 的 producer 声明）。
- * - `status` 就此是官方 `AgentStatus = 'idle' | 'running'`（runtime-types.d.ts:90，
- *   先例：quality-gate/host.ts:201 同款绑定），`agent.status !== "idle"` 那两道判定照旧
+ * - `status` 就此是官方 `AgentStatus = 'idle' | 'running'`（runtime-types.d.ts，
+ *   先例：quality-gate/host.ts 同款绑定），`agent.status !== "idle"` 那两道判定照旧
  *   成立（闭合集上的比较不会因为换成官方联合而变宽或变窄）。
  * - `options` / `status` / `inbox` 按可缺失收（宿主载荷），`inbox` 取官方 `Inbox` 的两个
  *   只读队列与停止重问用到的 prepend/remove 两位（见 RescueInbox）；自动接续从不改待办。
@@ -356,7 +364,7 @@ const FAILURE_UNWRAP_DEPTH = 3;
  * 从 `agent/error` 的 `error` 位取出可分类的那份 failure。
  *
  * 为什么要剥壳而不只看 `error.failure`：agent-loop 在「步骤失败且待写工具结果也落不了盘」
- * 时把原失败裹进 `AggregateError` 再抛（packages/core/agent-loop/src/agent.ts:353 与 :496
+ * 时把原失败裹进 `AggregateError` 再抛（packages/core/agent-loop/src/agent.ts
  * 两处都是 `new AggregateError([error, other], …, { cause: error })`），此时
  * `.failure` 只在 **cause** 上。只读 `error.failure` 的话，一次货真价实的 429
  * 会被当成「没有 failure 面可分类」而一律判永久 → 该续跑的回合永不续跑。
@@ -374,7 +382,7 @@ function failureFaceOf(
   }
   // AggregateError 的 `.errors`：官方在那里把原失败放在第 0 位。
   // cause 先于 errors：官方两处包壳都把**原失败**同时放进 `errors[0]` 与
-  // `{ cause: error }`（agent.ts:353、:496），而 `errors` 里还躺着第二条（写到磁盘/结算
+  // `{ cause: error }`（agent.ts 同两处），而 `errors` 里还躺着第二条（写到磁盘/结算
   // 失败）。按 cause 取才回答「这次模型调用为什么失败」；先扫 errors 有把附带错误
   // 当分类依据的风险。
   const viaCause = failureFaceOf(fieldOf(error, "cause"), depth - 1);
@@ -395,8 +403,8 @@ function failureFaceOf(
 
 /**
  * `agent/error` 载荷＝官方 cordis `Events`（@deepseek-ai/cordis 安装态
- * `lib/types/events.d.ts:216`，由 `lib/types/index.d.ts:4` 原样 re-export）里 `agent/error`
- * 条目的 payload（@deepseek-ai/dsh-agent 安装态 `lib/types/runtime-types.d.ts:402-407` 以
+ * `lib/types/events.d.ts`，由 `lib/types/index.d.ts` 原样 re-export）里 `agent/error`
+ * 条目的 payload（@deepseek-ai/dsh-agent 安装态 `lib/types/runtime-types.d.ts` 以
  * `declare module '@deepseek-ai/cordis'` 官方增强登记，`@mode emit`），官方形状
  * `{ agent: Agent; turn: number; step: number; error: unknown }`——四位全必填。
  * 本包只把 `agent` 换成本包的 `RescueAgent` Pick 投影（官方 `Agent["session"]` 是名义的
@@ -404,7 +412,7 @@ function failureFaceOf(
  * 宿主**承诺**什么，事件载荷是跨进程边界送来的，在位与否仍由运行时守卫逐项判
  * （`if (!agent) return`、`typeof payload.turn === "number"`）。字段一位都不复述。
  *
- * ⚠ 官方的 `error` 就是 `unknown`（:406，注释 "the failure, verbatim"）：抛出的可能是
+ * ⚠ 官方的 `error` 就是 `unknown`（同文件，注释 "the failure, verbatim"）：抛出的可能是
  * `LlmError`（自带 `.failure`）也**可能**是任何普通 Error（无 `.failure`）。本地重述把这一位
  * 写成 `{ failure?: FailureLike } | null`，是**替宿主虚构了一个形状**——它既没描述
  * 普通 Error 那一支，又凭空少了官方在场的 `step`。现在按官方收 `unknown`，读 `.failure`
@@ -415,8 +423,8 @@ export type AgentErrorPayload = Partial<Omit<Parameters<Events["agent/error"]>[0
 };
 
 /** `agent/status` 载荷＝官方 `Events` 的 `agent/status` 条目
- *  （runtime-types.d.ts:252-255，`@mode emit`）：`{ agent: Agent; status: AgentStatus }`。
- *  `status` 就此是官方 `AgentStatus = 'idle' | 'running'`（:90），本地重述的 `string` 比官方
+ *  （runtime-types.d.ts，`@mode emit`）：`{ agent: Agent; status: AgentStatus }`。
+ *  `status` 就此是官方 `AgentStatus = 'idle' | 'running'`（同文件），本地重述的 `string` 比官方
  *  宽（写得出宿主永远不会发的第三种状态并让它进比较分支）；`agent` 换成本包投影的理由
  *  同上，`Partial` 的理由是载荷跨进程边界（host-contract 有用例喂 null 与空对象）。 */
 export type AgentStatusPayload = Partial<Omit<Parameters<Events["agent/status"]>[0], "agent">> & {
@@ -424,12 +432,12 @@ export type AgentStatusPayload = Partial<Omit<Parameters<Events["agent/status"]>
 };
 
 /** `agent/request-error` 载荷＝官方 `Events` 的 `agent/request-error` 条目
- *  （runtime-types.d.ts:348-356，`@mode waterfall`）：
+ *  （runtime-types.d.ts，`@mode waterfall`）：
  *  `{ agent: Agent; turn: number; step: number; provider: string; failure: LlmFailure;
  *     retryPolicy: ResolvedRetryPolicy | undefined; signal: AbortSignal }`，除 `retryPolicy`
  *  自己就是 `| undefined` 外全必选。除 `agent`/`failure` 两位按本插件的运行时读取接口放宽
  *  （见下）外，字段类型（`code`/`message` 必填、`status`/`providerRetryAfterMs` 可选，
- *  dsh-llm lib/types/types.d.ts:26-44）全部由官方给出；可选化只发生在
+ *  dsh-llm lib/types/types.d.ts）全部由官方给出；可选化只发生在
  *  「整位可缺失」这一层（Partial），运行时仍逐项守卫。 */
 export type RequestErrorPayload = Partial<
   Omit<Parameters<Events["agent/request-error"]>[0], "agent" | "failure">
@@ -523,7 +531,7 @@ interface SessionQueryLike {
 /** 插件用到的宿主 ctx 面：注入的服务（timer/settings）+ 无 inject 语义的服务读
  *  （get）+ cordis 的生命周期类型（effect/inject/on）+ 本插件 fiber。契约来源：
  *  - `inject: ['timer','settings']` 保证两服务在位（模块底部 default 导出）；
- *  - `ctx.get` 是 cordis reflect.ts:226 的存储读（"without the inject
+ *  - `ctx.get` 是 cordis reflect.ts 的存储读（"without the inject
  *    requirement"），未提供时返回 undefined，故一律按可缺席处理；
  *  - `Context.on` 的 `keyof Events` 泛型不含 dsh 自定义事件，这里点名本插件
  *    用到的四个事件（运行期由 cordis 事件总线保证）。
@@ -533,10 +541,11 @@ export interface HostCtx {
   timer: { timeout: (fn: () => void | Promise<void>, ms: number) => TimerDisposer };
   /** 0.1.7 的 settings 服务对本包只剩三件事（`register`/`get`/`installSection` 均已
    *  被宿主移除，命名空间改为按 profile 条目 id 隐式注册，见下方 `Config`）：
-   *  - `describe()`：跨命名空间读的**唯一**入口（locale 偏好、llm-pi-ai providers）；
-   *  - `mutate(ns, ops)`：路径级写入，ns 是**被写条目**的 profile 条目 id（本包只写
-   *    官方 `llm-pi-ai` 的 `providers.<p>.retryPolicy`，那条路径在它的 schema 里标了
-   *    `.volatile()`）；
+   *  - `describe()`：跨命名空间读的**唯一**入口（locale 偏好、llm-pi-ai providers
+   *    与 alpha.3 的 provider row）；
+   *  - `mutate(ns, ops)`：路径级写入，ns 是**被写条目**的 profile 条目 id。本包写两类
+   *    位置：官方 `llm-pi-ai` 的 `providers.<p>.retryPolicy`（该 schema 标了
+   *    `.volatile()`），以及 provider row 的根 `retryPolicy`（`settingsPath: []`）；
    *  - `configure(presentation, owner)`：页面策略（本包自带卡片 → 不走自动生成），
    *    只在 `ctx.inject(['settings'])` 的子上下文上调用。
    *  宿主服务直接取官方 `SettingsForms`（dsh-settings 已把 `settings` 增强进 cordis
@@ -744,9 +753,9 @@ async function openerKindOf(
 }
 
 /** 待处理队列的**防御读型**：`Inbox` 的两个只读待办队列（@deepseek-ai/dsh-agent 安装态
- *  lib/types/runtime-types.d.ts:41-45，`nextTurn` :43 / `nextStep` :45 官方都是
+ *  lib/types/runtime-types.d.ts，`nextTurn` / `nextStep` 官方都是
  *  **必填**的 `readonly UserMessage[]`）。元素/数组形状仍钉回官方声明（`Inbox["nextTurn"]`），
- *  只在「这一位是否缺失」上按运行时放宽：这里跨的是宿主进程边界，Inbox 自 0.1.5-alpha.1
+ *  只在「这一位是否缺失」上按运行时放宽：这里跨的是宿主进程边界，Inbox 自早期宿主
  *  才统一成类型接口，旧宿主与夹具交回的对象可以缺任一位——守卫 `?.length ?? 0` 的
  *  运行时意义不因官方必选而消失（见 inboxHasPending）。自动接续只读前两位；停止重问
  *  额外用 prepend/remove 改队列（见 lib/reask-host.ts）。 */
@@ -1054,7 +1063,7 @@ function findAgent(runtime: ApplyRuntime, sessionId: string): RescueAgent | null
   if (!agents) {
     return null;
   }
-  // 官方 `AgentRegistry.get` 的入参是带类型品牌的 `SessionId`（installed dsh-agent/lib/types/index.d.ts:343，
+  // 官方 `AgentRegistry.get` 的入参是带类型品牌的 `SessionId`（installed dsh-agent/lib/types/index.d.ts，
   // 形参类型经 `Parameters<AgentRegistry["get"]>[0]` 索引进本包的 RescueAgents，见那位的注记）；
   // 本包的 sessionId 走的是调度器键与 Remote 请求体（裸 string），构造口只有文件头那枚
   // `brandString` 把它标成 `SessionId`（恒等函数，与 MessageId 那一位同一处值导入）。
@@ -1100,9 +1109,9 @@ function isRootAgent(runtime: ApplyRuntime, agent: RescueAgent): boolean {
     }
     return false;
   }
-  // rc.2 移除了 roots()：顶层与否改由持久会话头的 `origin` 判定。dsh-session 的
+  // 当前宿主移除了 roots()：顶层与否改由持久会话头的 `origin` 判定。dsh-session 的
   // SessionHeader 明写「parentSession 单独出现不算，区分 subagent 要用 origin」
-  // （installed dsh-session/types.d.ts:70-86：普通 fork 会保留 parentSession）。
+  // （installed dsh-session/types.d.ts：普通 fork 会保留 parentSession）。
   // list() 先确认目标仍在注册表里（与 roots() 同一存活语义）。
   if (typeof agents.list !== "function") {
     return false;
@@ -1422,9 +1431,9 @@ function requestBackoffMs(
 ): number | null {
   // 「有限且 >= 0」才按 provider 的话办：`Retry-After: 0` 是字面意义的「现在就能再来」，
   // 本包照它走（零延迟不挂定时器，host-contract 钉着这条）。这一位与官方
-  // llm-retry 有意不同——它用 `> 0`（llm-retry/src/index.ts:229-231）、
+  // llm-retry 有意不同——它用 `> 0`（llm-retry/src/index.ts）、
   // `LlmError`/`failureSnapshot` 更是在构造期就把 <=0/非有限值整个丢掉
-  // （llm/src/adapter-failure.ts:76-78），所以 0 与 NaN 都不是今天的真形，
+  // （llm/src/adapter-failure.ts），所以 0 与 NaN 都不是今天的真形，
   // 走到这里只能是宿主/适配器漂移。NaN 与负数连 `> capMs` 比较都过不掉
   // （NaN 与任何数比都是 false），既不配当延迟也不配当「等不起」的信号
   // （那会把一次可重试的 429 直接终结），因此回落到固定阶梯。
@@ -1472,28 +1481,109 @@ const OFFICIAL_DEFAULT_BACKOFF = {
 export const OFFICIAL_DEFAULT_RETRY_POLICY: Record<string, unknown> = {
   mode: "normal",
   maxRetries: 5,
-  retryableCodes: ["EMPTY_RESPONSE", "RATE_LIMIT", "SERVER", "TIMEOUT", "TRANSPORT"],
+  retryableCodes: [
+    "EMPTY_RESPONSE",
+    "INVALID_TOOL_ARGUMENTS",
+    "RATE_LIMIT",
+    "SERVER",
+    "TIMEOUT",
+    "TRANSPORT",
+  ],
   backoff: { ...OFFICIAL_DEFAULT_BACKOFF },
 };
 
-/** 从 describe 的 namespace value 投影出 providers（动态键 + 守卫，不经 unsafe 断言）。 */
-function piAiProviders(runtime: ApplyRuntime): Record<string, { retryPolicy?: unknown }> | null {
+interface ConfigurableProviderDirectory {
+  listConfigurableProviders: () => unknown;
+}
+
+/** 结构守卫收窄 provider 目录服务；不写 `as unknown as`（本仓 lint 禁断言）。 */
+function isConfigurableProviderDirectory(value: unknown): value is ConfigurableProviderDirectory {
+  return isRecord(value) && typeof value["listConfigurableProviders"] === "function";
+}
+
+/** 目录项的逐字段守卫：provider/settingsNs 非空串、settingsPath 全是字符串。 */
+function configurableEntryOf(value: unknown): ConfigurableProviderEntry | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const provider = fieldOf(value, "provider");
+  const settingsNs = fieldOf(value, "settingsNs");
+  const settingsPath = fieldOf(value, "settingsPath");
+  if (
+    typeof provider !== "string" ||
+    provider === "" ||
+    typeof settingsNs !== "string" ||
+    settingsNs === "" ||
+    !Array.isArray(settingsPath) ||
+    !settingsPath.every((part): part is string => typeof part === "string")
+  ) {
+    return null;
+  }
+  return { provider, settingsNs, settingsPath: [...settingsPath] };
+}
+
+/** 读取 provider 目录；服务缺席/调用抛错都按空目录处理（目录是可选增强）。 */
+function listConfigurableProviderEntries(runtime: ApplyRuntime): ConfigurableProviderEntry[] {
   try {
-    const hit = runtime.svc.settings.describe().find((desc) => desc.ns === PI_AI_NS);
-    const rawProviders = fieldOf(hit?.value, "providers");
-    if (!isRecord(rawProviders)) {
-      return null;
+    const directory = runtime.svc.get("llm");
+    if (!isConfigurableProviderDirectory(directory)) {
+      return [];
     }
-    const providers: Record<string, { retryPolicy?: unknown }> = {};
-    for (const [name, profile] of Object.entries(rawProviders)) {
-      if (isRecord(profile)) {
-        providers[name] = { retryPolicy: fieldOf(profile, "retryPolicy") };
+    const listed = directory.listConfigurableProviders();
+    if (!Array.isArray(listed)) {
+      return [];
+    }
+    const entries: ConfigurableProviderEntry[] = [];
+    for (const raw of listed) {
+      const entry = configurableEntryOf(raw);
+      if (entry !== null) {
+        entries.push(entry);
       }
     }
-    return providers;
+    return entries;
+  } catch {
+    return [];
+  }
+}
+
+/** 取 settings.describe() 的行；服务缺席或形状坏掉都返回 null（调用方按不可用处理）。 */
+function describedRows(runtime: ApplyRuntime): unknown[] | null {
+  let described: unknown;
+  try {
+    described = runtime.svc.settings.describe();
   } catch {
     return null;
   }
+  if (!Array.isArray(described)) {
+    return null;
+  }
+  return described as unknown[];
+}
+
+/** 从 describe 的 namespace value 投影出 providers（动态键 + 守卫，不经 unsafe 断言）。
+ *  兼容两种来源：llm-pi-ai 的 `providers.<p>.retryPolicy` 与 provider row 的根 `retryPolicy`。
+ *  目录缺席（旧宿主）时只剩前者；两者都无可读面时返回 null（调用方按 settings 不可用处理）。 */
+function retryProviderSources(runtime: ApplyRuntime): Map<string, RetryProviderSource> | null {
+  const described = describedRows(runtime);
+  if (described === null) {
+    return null;
+  }
+  const sources = new Map<string, RetryProviderSource>();
+  const piAiPresent = addPiAiRetrySources(described, sources, PI_AI_NS);
+  for (const entry of listConfigurableProviderEntries(runtime)) {
+    // 字典 provider 已由上面那条覆盖；只接扁平 provider row（settingsPath 为空）。
+    const eligible = !sources.has(entry.provider) && entry.settingsPath.length === 0;
+    if (eligible) {
+      const source = retrySourceFromRow(described, entry);
+      if (source !== null) {
+        sources.set(entry.provider, source);
+      }
+    }
+  }
+  if (!piAiPresent && sources.size === 0) {
+    return null;
+  }
+  return sources;
 }
 
 /** 读取现行码表：只收非空字符串，去空白、去重；坏项静默丢弃（只用于读侧并集）。 */
@@ -1526,7 +1616,7 @@ function hostOwnsRetry(runtime: ApplyRuntime, provider: unknown, failure: unknow
   if (code === "") {
     return false;
   }
-  const policy = piAiProviders(runtime)?.[provider]?.retryPolicy;
+  const policy = retryProviderSources(runtime)?.get(provider)?.retryPolicy;
   const configured = isRecord(policy) ? retryCodesOf(policy["retryableCodes"]) : [];
   return configured.includes(code);
 }
@@ -1723,8 +1813,8 @@ function scheduleInjection(runtime: ApplyRuntime, opts: InjectionOptions): void 
     const current = check.agent;
     runtime.msgSeq.value += 1;
     try {
-      // 官方 `followup(message: UserMessage)`（dsh-agent lib/types/runtime-types.d.ts:192）
-      // 要求的正是官方消息形状：`id` 带类型品牌 `MessageId`（dsh-llm lib/types/brand.d.ts:14），
+      // 官方 `followup(message: UserMessage)`（dsh-agent lib/types/runtime-types.d.ts）
+      // 要求的正是官方消息形状：`id` 带类型品牌 `MessageId`（dsh-llm lib/types/brand.d.ts），
       // 只能由官方 `brandString` 送出（见文件头列出的 dsh-brand 值导入）；`source.kind` 由本包
       // 上方的 producer 声明进 `MessageSourceMap`——不再是本包自说自话的 `message: unknown`。
       current.followup({
@@ -1793,7 +1883,7 @@ function resumeAfterReconnect(runtime: ApplyRuntime): void {
         const remaining = runtime.scheduler.remainingMsFor(pending.fireAt);
         runtime.msgSeq.value += 1;
         // 断连重发路径与 scheduleInjection 的 fire 路径同一形状：官方 `UserMessage.id` 要的是
-        // 带 `brand` 标记的字符串类型（dsh-llm lib/types/brand.d.ts:14），只能由官方 `brandString`
+        // 带 `brand` 标记的字符串类型（dsh-llm lib/types/brand.d.ts），只能由官方 `brandString`
         // 把那个普通串标成它。
         const msgId = brandString<MessageId>(
           `${PLUGIN_NAME}-${Date.now()}-${runtime.msgSeq.value}`,
@@ -1899,11 +1989,11 @@ async function handleAgentError(runtime: ApplyRuntime, payload: AgentErrorPayloa
   // 同一降级方向），0 在判序里代表「无轮次信息」，不参与水位比较。
   const rawTurn = payload.turn;
   const turn = typeof rawTurn === "number" && Number.isSafeInteger(rawTurn) ? rawTurn : 0;
-  // 官方 `agent/error` 的 `error` 位是 `unknown`（dsh-agent lib/types/runtime-types.d.ts:406，
+  // 官方 `agent/error` 的 `error` 位是 `unknown`（dsh-agent lib/types/runtime-types.d.ts，
   // 注记 "the failure, verbatim"）：抛出的可能是自带 `.failure` 的 `LlmError`，也可能是任何
   // 普通 Error（无 `.failure`），类型声明给不出形状 → 走本文件既有的守卫投影，不经断言。
   // `Record<string, unknown>` 交得进 `classifyFailure`/`looksRateLimitish`/`failureText`，
-  // 是因为它们的入参本就是 `Partial<LlmFailure>`（lib/failure-classify.ts:20，官方派生）——
+  // 是因为它们的入参本就是 `Partial<LlmFailure>`（`lib/failure-classify.ts` 的 `LlmFailureLike`，官方派生）——
   // 可选位在源里不存在即可，故这里不需要任何字段级重映射。
   const failure = failureFaceOf(payload.error);
   if (failure === null) {
@@ -2248,8 +2338,8 @@ async function handleTurnStopping(
 // GET 列出 llm-pi-ai 全部 providers 与当前策略摘要；POST 按 preset 经
 // settings.mutate 写到磁盘（validator 在写处把关，坏值 settings-rejected）。
 // preset → 官方 RetryPolicyConfig（z.union([normal, always])）：
-//   default   → 显式写官方默认对象（normal 5 次，码表 EMPTY_RESPONSE/RATE_LIMIT/
-//               SERVER/TIMEOUT/TRANSPORT，500ms→10s；不再 unset，理由见
+//   default   → 显式写官方默认对象（normal 5 次，码表 EMPTY_RESPONSE/INVALID_TOOL_ARGUMENTS/
+//               RATE_LIMIT/SERVER/TIMEOUT/TRANSPORT，500ms→10s；不再 unset，理由见
 //               OFFICIAL_DEFAULT_RETRY_POLICY 处的注释）
 //   enhanced  → 合并 QUOTA 等预设码；mode/maxRetries/backoff 沿用用户现行策略（不盖掉宿主 RetryPolicyEditor 的调参）
 //   always    → 官方无限重试（until success/cancellation/disposal）+ 5s→60s
@@ -2282,7 +2372,15 @@ const RETRY_PRESETS = new Map<string, RetryPreset>([
       op: "set",
       mergeCodes: true,
       value: {
-        retryableCodes: ["EMPTY_RESPONSE", "RATE_LIMIT", "SERVER", "TIMEOUT", "TRANSPORT", "QUOTA"],
+        retryableCodes: [
+          "EMPTY_RESPONSE",
+          "INVALID_TOOL_ARGUMENTS",
+          "RATE_LIMIT",
+          "SERVER",
+          "TIMEOUT",
+          "TRANSPORT",
+          "QUOTA",
+        ],
       },
     },
   ],
@@ -2578,9 +2676,9 @@ export class SessionRescueRemoteService extends TypertRemoteService {
   }
 
   public retryProviders(): Record<string, unknown> {
-    const providers = piAiProviders(this.runtime);
+    const providers = retryProviderSources(this.runtime);
     if (providers === null) {
-      return { ok: false, error: "llm-pi-ai settings unavailable", status: 503 };
+      return { ok: false, error: "llm settings unavailable", status: 503 };
     }
     const list: {
       provider: string;
@@ -2589,14 +2687,14 @@ export class SessionRescueRemoteService extends TypertRemoteService {
       hasQuota: boolean;
       retryableCodes: string[];
     }[] = [];
-    for (const [name, profile] of Object.entries(providers)) {
-      const rp = fieldOf(profile, "retryPolicy");
+    for (const source of providers.values()) {
+      const rp = source.retryPolicy;
       const rpRec = isRecord(rp) ? rp : undefined;
       const mode = typeof rpRec?.["mode"] === "string" ? rpRec["mode"] : "normal";
       const maxRetries = typeof rpRec?.["maxRetries"] === "number" ? rpRec["maxRetries"] : 5;
       const codes = retryCodesOf(rpRec?.["retryableCodes"]);
       list.push({
-        provider: name,
+        provider: source.provider,
         mode,
         maxRetries,
         hasQuota: codes.includes("QUOTA"),
@@ -2618,27 +2716,27 @@ export class SessionRescueRemoteService extends TypertRemoteService {
     if (provider === "" || preset === "") {
       return { ok: false, error: "provider and preset required", status: 400 };
     }
-    const known = piAiProviders(this.runtime);
-    if (known === null || !Object.hasOwn(known, provider)) {
+    const known = retryProviderSources(this.runtime);
+    const source = known?.get(provider);
+    if (source === undefined) {
       return { ok: false, error: "unknown provider", status: 400 };
     }
-    const currentRaw = known[provider]?.retryPolicy;
-    const currentPolicy = isRecord(currentRaw) ? currentRaw : undefined;
+    const currentPolicy = isRecord(source.retryPolicy) ? source.retryPolicy : undefined;
     const resolved = resolveRequestedPolicy(preset, body["retryableCodes"], currentPolicy);
     if ("error" in resolved) {
       return { ok: false, error: resolved.error, status: 400 };
     }
     const op: SettingsPathOp = {
       op: "set",
-      path: ["providers", provider, "retryPolicy"],
+      path: [...source.path],
       value: resolved.value,
     };
-    const piAiRevision = this.runtime.svc.settings
+    const targetRevision = this.runtime.svc.settings
       .describe()
-      .find((row) => row.ns === PI_AI_NS)?.revision;
-    const expectedRevision = typeof piAiRevision === "number" ? piAiRevision : undefined;
+      .find((row) => row.ns === source.ns)?.revision;
+    const expectedRevision = typeof targetRevision === "number" ? targetRevision : undefined;
     try {
-      await this.runtime.svc.settings.mutate(PI_AI_NS, [op], expectedRevision);
+      await this.runtime.svc.settings.mutate(source.ns, [op], expectedRevision);
       return { ok: true, provider, preset };
     } catch (error: unknown) {
       if (isSettingsConflict(error)) {
@@ -2704,10 +2802,10 @@ export interface PluginConfig {
 /** 设置面（= profile 条目 `session-rescue` 的可编辑表单，见 cordis.patch.yml）与
  *  loader 行 config 共用同一 schema（唯一来源，防漂移）。
  *
- *  0.1.7 迁移要点（两处都是**静默失效**，写错不报错，而本包失效的代价是续跑哑掉）：
+ *  当前迁移要点（两处都是**静默失效**，写错不报错，而本包失效的代价是续跑哑掉）：
  *   - `.volatile()` 决定字段是否进设置表单。宿主 `describe()` 只投影 volatile 字段
  *     （packages/settings/settings/src/schema.ts 的 volatileForm），全漏标则整条被跳过
- *     （settings/src/index.ts:308-309）、写入抛 `has no volatile fields`（:386）。
+ *     （settings/src/index.ts）、写入抛 `has no volatile fields`（同文件）。
  *     十四项全是本卡的可编辑项，一个都不能漏（见 test/host.test.ts 的投影验收）。
  *   - `settings.register(ns, schema, { base })` 的「底座」层已被宿主移除：原 BUILTIN_BASE
  *     逐字段落成下面的 `.default()`（同值同源，cordis 装载期按它校验行 config 并填默认，
@@ -2783,7 +2881,7 @@ function apply(ctx: Context, config: PluginConfig): void {
   // cordis 装载期按它校验行 config 并把引用交进上面的 config 参数），只剩一条页面策略：
   // 本包自带设置卡片，别让宿主再生成一份自动表单页。owner 必须显式传本插件 fiber
   // （缺省是 settings 服务自己的 fiber），且经 child.effect 挂载以便随注入子上下文回收
-  // ——宿主 dsh-client-locale / 本仓 ctx-observe、quality-gate、zvec-grep 同款写法。
+  // ——同类插件（quality-gate、zvec-grep 等）同款写法。
   svc.inject(["settings"], (child) => {
     child.effect(() => child.settings.configure({ auto: false }, svc.fiber));
   });

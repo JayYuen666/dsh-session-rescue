@@ -21,7 +21,7 @@ import type { ReactNode } from "react";
 import type { Context } from "@deepseek-ai/cordis";
 import type { BuiltInLocaleId } from "@deepseek-ai/dsh-client-locale/client";
 // plugin-manager 是 `plugins.bundle.config` 这条 keyed 槽的**属主**（installed
-// `dsh-client-ui-plugin-manager/lib/types/client/slot-contract.d.ts:111-116`，文件头明写
+// `dsh-client-ui-plugin-manager/lib/types/client/slot-contract.d.ts`，文件头明写
 // 「A registrant merges this contract with `import type` and registers through `ctx.slots`;
 // it never imports this package at runtime」）。本包不再自己抄那份 merge 的形状，改为直接
 // 用属主交出的两位：`PluginConfigViewProps['view']`（卡片的两视图判别位，见
@@ -33,10 +33,10 @@ import type {
 } from "@deepseek-ai/dsh-client-ui-plugin-manager/client";
 // dock 组件读的四位 standard kit 归两家所有，按官方成员类型绑定：
 // `useSession` 的席位类型是 dsh-client-ui-session 交出的 `SessionSnapshotSelector`
-//（其 lib/types/client/index.d.ts:9，同文件 :77-84 把它 merge 进 `SessionStandardProps`，
+//（其 lib/types/client/index.d.ts，同文件把它 merge 进 `SessionStandardProps`，
 // 一并 merge 的还有 `sessionId: SessionId` 与 `useProjection`）；`useChat` 是
-// dsh-client-ui-chat 的 `UseChat`（其 contract/slots.d.ts:20
-// `= SnapshotSelectorHook<ChatSnapshot>`，:275-279 merge 进同一张表）。
+// dsh-client-ui-chat 的 `UseChat`（其 contract/slots.d.ts
+// `= SnapshotSelectorHook<ChatSnapshot>`，同文件 merge 进同一张表）。
 // 引这两个名字同时起到「把那两条 `declare module` 载入本 program」的作用——
 // 不载入的话 `SessionStandardProps` 上根本看不见这四位。
 import type { UseChat } from "@deepseek-ai/dsh-client-ui-chat/client";
@@ -45,7 +45,7 @@ import type {
   LocaleDictOf,
   PropsRuntime,
   SessionStandardProps,
-} from "@deepseek-ai/dsh-client-ui-slots";
+} from "@deepseek-ai/dsh-client-ui-slots/client";
 // 会话对象层的官方面：`binding()` 借出**已被 retain** 的 binding（返回 `SessionBinding`
 // 本身，其 `.session` 才是 `SessionFace`），`fork()` 交回 `SessionId`，`using()` 在一段
 // 操作周围自己持有引用（新 fork 出的子会话此刻还没有任何视图引用它，故走 using 而不是
@@ -67,7 +67,7 @@ import type { TextBlock } from "@deepseek-ai/dsh-llm";
 import type { SlotRegistry } from "@deepseek-ai/dsh-client-ui-renderer/client";
 import type { ConfigForm } from "@deepseek-ai/dsh-client-ui-settings/client";
 // shell.overlay 的 SlotMap 条目由 dsh-client-ui-layout merge（其 lib/types/client/index.d.ts
-// 的 `declare module '@deepseek-ai/dsh-client-ui-slots'`）：空名 type import 只为载入那条
+// 的 `declare module '@deepseek-ai/dsh-client-ui-slots/client'`）：空名 type import 只为载入那条
 // 增强（类型-only，产物里被擦掉），槽名因此才有编译期检查。
 // oxlint-disable-next-line import/no-empty-named-blocks, unicorn/require-module-specifiers -- 见上
 import type {} from "@deepseek-ai/dsh-client-ui-layout/client";
@@ -108,10 +108,10 @@ import {
   KpiTile,
   claimApply,
   diffTouched,
-  ensureCardUiCss,
   fieldOf,
   isRecord,
   splitHint,
+  useCardDraft,
 } from "@jayyuen66/dsh-plugin-shared/client";
 import {
   needsOverwriteConfirm,
@@ -121,7 +121,7 @@ import {
   retryProvidersBody,
 } from "./retry-table.ts";
 import type { RetryPanelState, RetryProviderRow } from "./retry-table.ts";
-import { settingsSaveBar, useInvalidFields } from "./card-invalid.ts";
+import { settingsSaveBar } from "./card-invalid.ts";
 import { createRescueReader } from "./remote.ts";
 import type { RescueReader } from "./remote.ts";
 
@@ -137,13 +137,13 @@ const NS: LocaleNs = "session-rescue";
 //  - 下面这个常量 = 本包在 profile 里那条 bundle 的**包名**，只当槽位 key 用。
 // `plugins.bundle.config` 是按 bundle 包名 keyed 的槽位：宿主把注册项的 key 与
 // bundle 包名精确相等匹配后才渲染（installed
-// dsh-client-ui-plugin-manager/lib/client.js:2762 的
+// dsh-client-ui-plugin-manager/lib/client.js 的
 // `renderSlot("plugins.bundle.config", { view: "page" }, { entryKey: pkg.name })` →
-// dsh-client-ui-renderer/lib/client.js:1154 的 `e.options.key === opts?.entryKey`；
-// 同文件 :3791 的 `configured: ledger.bundles.has(openPkg.name)` 读的就是这批 key），
-// 契约文本 installed dsh-client-ui-plugin-manager/lib/types/client/slot-contract.d.ts:111-113
+// dsh-client-ui-renderer/lib/client.js 的 `e.options.key === opts?.entryKey`；
+// 同文件 `configured: ledger.bundles.has(openPkg.name)` 读的就是这批 key），
+// 契约文本 installed dsh-client-ui-plugin-manager/lib/types/client/slot-contract.d.ts
 // （"keyed by the bundle's package name"），首方先例
-// dsh-experimental-client-ui-voice-input/lib/client.js:5659-5661。
+// dsh-experimental-client-ui-voice-input/lib/client.js。
 // 写成裸条目 id（`session-rescue`）时 ledger 里没有这个键 → 插件页永不出卡。
 // 包名唯一来源：`~/.dsh/profiles/web/package.json` 的 `dsh.profile.bundles`；
 // test/profile-bundle.ts 把唯一来源读进测试，test/build-client.test.ts 的产物漂移检查据此钉。
@@ -152,10 +152,10 @@ const NS: LocaleNs = "session-rescue";
 /**
  * 本包持有 Client 引用（retain）时使用的消费者标签。官方
  * `SessionReferenceSource = Extract<keyof SessionReferenceSourceMap, string>` 是
- * merge-extensible 表（installed dsh-api-session-controller/lib/types/client/index.d.ts:17-25
+ * merge-extensible 表（installed dsh-api-session-controller/lib/types/client/index.d.ts
  * 「Consumer-owned reference labels; extend this map through the package's canonical
  * /client entry」），宿主自带各包就是这样自己并入一条（如 dsh-client-ui-session
- * 在其 client/index.d.ts:95）。本包是消费者，故按同一机制声明自己的那一条。
+ * 在其 client/index.d.ts）。本包是消费者，故按同一机制声明自己的那一条。
  */
 declare module "@deepseek-ai/dsh-api-session-controller/client" {
   interface SessionReferenceSourceMap {
@@ -179,39 +179,6 @@ const BUNDLE_PKG = "@jayyuen66/dsh-session-rescue";
 /** 通用小号钮（sonarjs 重复字面量门禁收成常量；主操作再叠加 sr-primary 修饰）。 */
 const SR_BUTTON_CLASS = "dsu-btn dsu-btnSm";
 const SR_PRIMARY_BUTTON_CLASS = `${SR_BUTTON_CLASS} sr-primary`;
-
-const CSS = [
-  ".sr-row{display:flex;align-items:center;gap:8px;padding:2px 0}",
-  // 开关行的 switch 靠右对齐（标签居左、控制件居右，与官方设置行同构）。
-  ".sr-row .dsu-switch{margin-left:auto;flex:none}",
-  ".sr-primary{border-color:var(--dsw-alias-state-business-primary);color:var(--dsw-alias-state-business-primary);font-weight:500}",
-  ".sr-primary:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 8%,transparent)}",
-  ".sr-editor{display:flex;flex-direction:column;gap:6px}",
-  // dock 面板：官方 QueueDock 同款——玻璃底 + 0.5px 顶边框 + 只有上圆角，负 margin
-  // 贴住输入卡（下边由输入卡自己的顶边框收口），宽度按 composer 的 inset 体系算。
-  ".sr-dock{box-sizing:border-box;width:calc(100% - var(--dsh-composer-side-clearance,16px)*2 - var(--dsh-composer-dock-inset,8px)*2);max-width:calc(var(--dsh-composer-card-max-width,var(--dsh-chat-content-width,748px)) - var(--dsh-composer-dock-inset,8px)*2);margin:0 auto calc(0px - var(--dsh-composer-stack-gap,6px) - 3px);display:flex;flex-direction:column;gap:6px;padding:6px var(--dsh-composer-dock-inset,8px) 8px;font-size:12px;line-height:20px;color:var(--dsw-alias-label-secondary,inherit);background:var(--dsw-menu-surface-fill,var(--dsw-specific-menu,var(--dsw-alias-bg-layer-1,#fff)));backdrop-filter:var(--dsw-menu-backdrop-filter,none);border:0.5px solid var(--dsw-alias-border-l1,#d8dbe2);border-bottom:none;border-radius:var(--dsw-radius-lg,10px) var(--dsw-radius-lg,10px) 0 0}",
-  // 上面这条 display:flex 会盖掉 UA 的 [hidden]{display:none}：没有内容时容器不会隐藏，
-  // 仍以 padding 占一行高度。显式补一条，hidden 才是真的隐藏。
-  ".sr-dock[hidden]{display:none}",
-  // turnTail 操作行：回合尾部的轻量条（不做整卡，避免与消息操作行争视觉权重）。
-  // 按钮用 ghost 形态（无边框、hover 才起底）：紧贴宿主的消息图标操作行，盒子按钮
-  // 在这里会显得突兀。主操作（继续中断的回合）保留品牌色文字以区分层级。
-  ".sr-tail{box-sizing:border-box;width:100%;display:flex;flex-direction:column;gap:4px;padding:2px 0;font-size:12px;line-height:20px;color:var(--dsw-alias-label-secondary,inherit)}",
-  ".sr-tail .dsu-btn{border-color:transparent;background:transparent;color:var(--dsw-alias-label-secondary,inherit)}",
-  ".sr-tail .dsu-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.05));border-color:transparent}",
-  ".sr-tail .dsu-btn:active:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.08))}",
-  ".sr-tail .sr-primary{color:var(--dsw-alias-state-business-primary)}",
-  // 倒计时横幅：画板 F 的 dock-banner——品牌色状态点 + 文案，底为 interactive-bg-hover，
-  // 不做实心警示条（它贴着输入卡，不是独立的错误块）。
-  ".sr-banner{display:flex;align-items:center;gap:8px;padding:4px;border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-alias-interactive-bg-hover,rgba(47,111,237,.05))}",
-  ".sr-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--dsw-alias-state-business-primary)}",
-  ".sr-bannerText{flex:1;min-width:0}",
-  // 耗尽提示（shell.overlay 条目）：悬浮层本体 pointer-events:none，子元素自动恢复；
-  // 容器自己钉在 frame 右上角，不随滚动走。
-  ".sr-toasts{position:absolute;top:12px;right:12px;display:flex;flex-direction:column;gap:6px;max-width:360px;z-index:30}",
-  ".sr-toast{display:flex;align-items:center;gap:8px;border:0.5px solid var(--dsw-alias-border-l2,#d8dbe2);border-left:4px solid var(--dsw-alias-state-error-primary,#d33);border-radius:8px;padding:8px 10px;background:var(--dsw-alias-card-fill,#fff);box-shadow:0 4px 12px rgba(0,0,0,.1);font-size:12px;line-height:20px;color:var(--dsw-alias-label-primary,inherit)}",
-  ".sr-toastText{flex:1;min-width:0}",
-].join("\n");
 
 // ── host 状态轮询（自排循环：有 pending 走 1s、空闲走 5s；无订阅或页签隐藏即停）
 // 快照引用稳定化：每一跳解析都产出新对象，若直接赋给 data，useSyncExternalStore
@@ -519,7 +486,7 @@ interface ActionResult {
 
 /**
  * `ctx.sessions` 在本包用到的三位上：直接索引官方 `ISessions`（installed
- * `dsh-api-session-controller/lib/types/client/contract/sessions.d.ts:43-157`）。
+ * `dsh-api-session-controller/lib/types/client/contract/sessions.d.ts`）。
  * 直接索引官方 `ISessions` 而不是本地重述，因为重述容易在三处把标签标错：
  *  1. `binding(id)` 官方返回 **`SessionBinding | undefined`**（其 `.session` 是
  *     `SessionFace`），镜像写成 `{ session: SessionBinding }` 等于把 `SessionFace`
@@ -529,7 +496,7 @@ interface ActionResult {
  *     都没有该成员，且 `sessions.list` 的注释明写「navigation belongs to view owners」；
  *     首方 Chat 的 fork 流程是 `ctx.sessions.fork(...).then((childId) =>
  *     ctx.uiWorkspace.openSession(childId))`（installed
- *     `dsh-client-ui-chat/lib/client.js:13876-13886`）。本包跟着那份重述调 `sessions.open`
+ *     `dsh-client-ui-chat/lib/client.js`）。本包跟着那份重述调 `sessions.open`
  *     会在真宿主上 TypeError，并被 `forkAndSend` 的 catch 收成一次「操作失败」，
  *     测试因为按同一份镜像造假 sessions 而永远看不见。
  */
@@ -574,7 +541,7 @@ export function createActions(
   sessions: SessionsService,
   /** 现取而非 apply 时读一次：`uiWorkspace` 是可选服务且刻意不进 inject，
    *  它在 client 模块表里完全可以**晚于**本包激活（官方 ui-chat 同样在调用点解析，
-   *  见 packages/client/ui-chat/src/client/apply.ts:292）。apply 时读一次的话，
+   *  见 packages/client/ui-chat/src/client/apply.ts）。apply 时读一次的话，
    *  装配线里晚到的 workspace UI 永远读成 undefined ⇒ fork 重发再也不跳转。 */
   workspaceOf: () => WorkspaceNavigation | undefined,
   /** 宿主 Remote 读取面；有 `reask` 时走 host 侧 prepend，缺省退回客户端 steer 路径。 */
@@ -681,10 +648,10 @@ export function createActions(
 
 /**
  * dock 组件的 props。**四位 standard kit 一律取官方合成类型**，不再逐成员重述：
- * `SessionStandardProps`（installed `@deepseek-ai/dsh-client-ui-slots/lib/types/index.d.ts:191`）
+ * `SessionStandardProps`（installed `@deepseek-ai/dsh-client-ui-slots/lib/types/index.d.ts`）
  * 是一张由各方 merge 的空表——`sessionId` / `useSession` / `useProjection` 由
- * `@deepseek-ai/dsh-client-ui-session`（其 lib/types/client/index.d.ts:77-84）合入，
- * `useChat` 由 `@deepseek-ai/dsh-client-ui-chat`（其 contract/slots.d.ts:275-279）合入，
+ * `@deepseek-ai/dsh-client-ui-session`（其 lib/types/client/index.d.ts）合入，
+ * `useChat` 由 `@deepseek-ai/dsh-client-ui-chat`（其 contract/slots.d.ts）合入，
  * 于是本包 selector 读到的 `snap.running` / `snap.legacy.nodes` 等成员的形状、只读性、
  * 类型品牌（`sessionId: SessionId`）都由宿主侧的那份声明交出。把这四位自己抄成
  * `sessionId: string` + 三个自造 selector 签名，`slots` 也因此只能跟着降级成本地面
@@ -1594,16 +1561,16 @@ interface CardSnapshot {
  * 补救，不是宿主契约（provider 侧已 decode/derive 过），故随类型回归官方一并删除。
  * ⚠ 旧 `ctx.settingsScope.bind({ namespace })` 连同 `settingsScope` 服务已被宿主
  * 移除（installed 全树零命中），入口换成 `ctx.configForms.get(entryId)`
- * （installed `config-form.d.ts:142`，服务本身由 :95-96 的 Context 增强交出）。
+ * （installed `config-form.d.ts`，服务本身由同文件的 Context 增强交出）。
  * ⚠ 消费者这边没有 `dispose`：`get()` 交回的是 provider 持有的共享表单
- * （installed `config-form.d.ts:138-142`），销毁由 provider 在自己的 teardown 统一做。
+ * （installed `config-form.d.ts`），销毁由 provider 在自己的 teardown 统一做。
  */
 export type EntryForm = ConfigForm<Record<string, unknown>>;
 
 /**
  * 本条目那张表单的官方快照类型（值是任意 JSON 形状，由 host 半的 Config 把关）。
  * 锚在**槽位属主包**交给配置页的那份状态上（`ConfigPageForm['state']`，installed
- * `dsh-client-ui-plugin-manager/lib/types/client/slot-contract.d.ts:166-171`——它本身就是
+ * `dsh-client-ui-plugin-manager/lib/types/client/slot-contract.d.ts`——它本身就是
  * `ConfigFormSnapshot<Record<string, unknown>>` 的具名投影），而不是本地再写一遍泛型实参：
  * 宿主换表单快照形状时这一位跟着红，本地重述的泛型则会悄悄继续编译。
  */
@@ -1650,7 +1617,7 @@ type SettingsPathValue = Extract<SettingsPathOp, { op: "set" }>["value"];
 interface SettingsCardProps {
   /** plugins.bundle.config owner 两视图派发：summary=标题下一行摘要，page=配置表单。
    *  判别位取**槽位属主包**的官方声明（installed
-   *  `dsh-client-ui-plugin-manager/lib/types/client/slot-contract.d.ts:20-24`
+   *  `dsh-client-ui-plugin-manager/lib/types/client/slot-contract.d.ts`
    *  `PluginConfigViewProps['view']`），不再本地抄一份字面量联合：属主增删视图（例如补
    *  'row'）时这里当场红，本地抄件只会悄悄继续编译。 */
   view: PluginConfigViewProps["view"];
@@ -2312,7 +2279,6 @@ function RescueSettingsForm(props: SettingsCardProps): ReactNode {
   const disabled = snap.status !== "ready" || !snap.writable;
   // 保存条状态：touched = 用户动过的字段；providerExcludes 单独存草稿串
   // （显示形态 'a, b' 与存储形态 string[] 不同构，diff 单独判定）。
-  const [touched, setTouched] = useState<Record<string, SettingsPathValue>>({});
   // 排除名单草稿：`null` = 「这边没动过」。存成「用户输入的文本」而不是「当前显示值」，
   // 未动过的字段就恒等于快照——另一页签/另一次 apply 写同名空间时，快照换了而这边
   // 还揣着挂载那帧的旧文本，会把别人的值覆盖回去（last-write-wins），而且保存条显示
@@ -2321,7 +2287,14 @@ function RescueSettingsForm(props: SettingsCardProps): ReactNode {
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   // 越界草稿不进 touched（`NumberField` 对它不调 `onChange`），与「草稿为空」在保存条上同形。
-  const invalid = useInvalidFields();
+  const { touched, setTouched, eff, setField, discard, invalid, dirtyKeys } = useCardDraft<
+    Record<string, SettingsPathValue>
+  >(value, {
+    onDiscard: () => {
+      setExcludesEdit(null);
+      setSaveError(null);
+    },
+  });
   // 429 面板的暂存与在途也抬到整卡：设计稿明确全卡只有一个 SaveBar。
   const [retryDirty, setRetryDirty] = useState(0);
   const [retryBusy, setRetryBusy] = useState(false);
@@ -2330,16 +2303,12 @@ function RescueSettingsForm(props: SettingsCardProps): ReactNode {
   const onRetryActions = useCallback((actions: RetrySectionActions): void => {
     retryActions.current = actions;
   }, []);
-  const eff = (field: string): unknown => (field in touched ? touched[field] : value[field]);
   const excludesBaseline = excludesText(value);
   const excludesDraft = excludesEdit ?? excludesBaseline;
   const excludesDirty = excludesEdit !== null && excludesEdit !== excludesBaseline;
-  const mainDirtyCount = diffTouched(touched, value).length + (excludesDirty ? 1 : 0);
+  const mainDirtyCount = dirtyKeys.length + (excludesDirty ? 1 : 0);
   const dirtyCount = mainDirtyCount + retryDirty;
   const dirty = dirtyCount > 0;
-  const setField = (field: string, val: SettingsPathValue): void => {
-    setTouched((prev) => ({ ...prev, [field]: val }));
-  };
   const saveMain = async (): Promise<boolean> => {
     if (!dirty || invalid.blocked) {
       return true;
@@ -2365,12 +2334,6 @@ function RescueSettingsForm(props: SettingsCardProps): ReactNode {
     setExcludesEdit(null);
     invalid.clear();
     return true;
-  };
-  const discard = (): void => {
-    setTouched({});
-    setExcludesEdit(null);
-    setSaveError(null);
-    invalid.clear();
   };
 
   // 越界那两位直接由 `useInvalidFields()` 摊进来（`SectionInputs` 只认它们，多余键不参与渲染）。
@@ -2445,7 +2408,7 @@ const SESSION_PANEL_SECTION = "conversation.session.panel.section";
  * 本包不声明该 UI 包作依赖（它只在宿主里提供槽位，不进本包发布面），这里按
  * `lib/types/client/slots.d.ts` 的 list 契约就地补一条声明。
  */
-declare module "@deepseek-ai/dsh-client-ui-slots" {
+declare module "@deepseek-ai/dsh-client-ui-slots/client" {
   interface SlotMap {
     "conversation.session.panel.section": {
       kind: "list";
@@ -2558,12 +2521,12 @@ export interface ClientCtx {
    */
   slots: Pick<SlotRegistry, "inject" | "register">;
   sessions: SessionsService;
-  /** 0.1.7 的配置表单服务（installed
-   *  `dsh-client-ui-settings/lib/types/client/config-form.d.ts:95-96` 的
-   *  `Context.configForms` 增强，`get:142` 按 profile 条目 id 取那张共享表单）：
+  /** 当前的配置表单服务（installed
+   *  `dsh-client-ui-settings/lib/types/client/config-form.d.ts` 的
+   *  `Context.configForms` 增强，同文件的 `get` 按 profile 条目 id 取那张共享表单）：
    *  取代已随宿主移除的 `settingsScope`（installed 全树零命中）。注入只需
    *  `configForms` 本身——写侧的 `remote.settings` 由 provider 自己的 fiber 承担
-   *  （同文件 :114-117 明写「letting a shared form write through the caller's
+   *  （同文件明写「letting a shared form write through the caller's
    *  context would make every caller declare `remote.settings`」，故此处不必声明）。
    *  ⚠ 只用 `get` 这一位，故按方法子集投影——官方 `ConfigForms` 是带 private 字段的
    *  Service 类，TS 对其做名义比较，测试替身无法满足，**不得**写成 `ConfigForms`。
@@ -2638,18 +2601,6 @@ function apply(ctx: ClientCtx): void {
   // 连接感知：重连就绪时通知 host 恢复挂起的自动续跑定时器。
   notifyHostConnected(ctx);
 
-  ctx.effect(() => {
-    const disposeShared = ensureCardUiCss();
-    const tag = document.createElement("style");
-    tag.id = "session-rescue-css";
-    tag.textContent = CSS;
-    document.head.append(tag);
-    return () => {
-      tag.remove();
-      disposeShared();
-    };
-  }, "session-rescue: styles");
-
   // 卡片与 dock 的文案交给官方 locale：两语一次性交给**类型化**的 register（官方要求每个
   // 内置 locale 都在，缺一门即编译期红；disposer 随 effect 回收），再 bind 出稳定的取文案
   // 函数交给两个槽位。语言切换由宿主驱动 slot 重渲染，无需重载页面（dock 与设置卡共用
@@ -2674,7 +2625,7 @@ function apply(ctx: ClientCtx): void {
   );
 
   // 官方 `Context['get']` 对已声明的服务名直接交出 `UiWorkspace | undefined`
-  //（installed cordis/lib/types/reflect.d.ts:14），无需断言也无需本地投影。
+  //（installed cordis/lib/types/reflect.d.ts），无需断言也无需本地投影。
   const actions = createActions(ctx.sessions, () => ctx.get("uiWorkspace"), reader, t);
 
   // 注册不加静默 try/catch：失败必须可见（chat-recovery 静默吞错是反模式）
@@ -2721,11 +2672,11 @@ function apply(ctx: ClientCtx): void {
 
   const scope = ctx.configForms.get(NS);
   const store = cardStore(scope);
-  // 0.1.6：设置卡槽位迁移——settings.plugin.item 已随旧设置页删除，新契约是
+  // 当前宿主：设置卡槽位迁移——settings.plugin.item 已随旧设置页删除，新契约是
   // 插件管理页的 plugins.bundle.config（keyed，key=bundle 包名；owner 按
   // view='summary'|'page' 两次派发：summary=标题下一行摘要，page=配置表单）。
-  // 0.1.7 复核：该槽位仍在（installed dsh-client-ui-plugin-manager/lib/types/client/
-  // slot-contract.d.ts:100 的 `plugins.bundle.config`），故本段不动——但 key 必须是
+  // 复核：该槽位仍在（installed dsh-client-ui-plugin-manager/lib/types/client/
+  // slot-contract.d.ts 的 `plugins.bundle.config`），故本段不动——但 key 必须是
   // BUNDLE_PKG（bundle 包名）而不是 NS：见文件头那条「两个标识」纪律。
   ctx.slots.inject("plugins.bundle.config", () => {
     const unregister = ctx.slots.register(
@@ -2743,8 +2694,8 @@ function apply(ctx: ClientCtx): void {
       },
       RescueSettingsCard,
     );
-    // disposer 只 unregister()，**不 dispose 表单**：0.1.7 的 `configForms.get(entryId)`
-    // 交回的是 provider 自己持有的共享表单（installed config-form.d.ts:138-142
+    // disposer 只 unregister()，**不 dispose 表单**：当前宿主的 `configForms.get(entryId)`
+    // 交回的是 provider 自己持有的共享表单（installed config-form.d.ts
     // "The entry's form, owned by this provider"），消费者拿它只读/排队写入，没有
     // 属于本卡片的 dispose 可登记。slot collapse 会调用本 disposer 并在再次声明时
     // **重跑工厂**（ui-renderer registry inject 契约："Collapse disposes the effect

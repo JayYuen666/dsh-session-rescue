@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="dsh-sr-settings" width="1180" height="720" viewBox="0 0 1180 720" preserveAspectRatio="xMidYMid meet" role="img" aria-labelledby="dsh-sr-settings-title" aria-describedby="dsh-sr-settings-desc" xml:lang="en" font-family="Inter,system-ui,-apple-system,'Segoe UI',Arial,sans-serif">
+  <title id="dsh-sr-settings-title">DSH plugin · Settings card: fourteen fields, one rescue rhythm</title>
+  <desc id="dsh-sr-settings-desc">The session-rescue settings card has fourteen fields: two switches, four resume fields, three continue fields and five catch-up fields. Most values are read at the next decision; the three requestRetry deployment values stay off the card.</desc>
+  <defs>
+    <linearGradient id="dsh-sr-settings-bg" x2="100%" y2="100%"><stop offset="0" stop-color="#140c11"/><stop offset="1" stop-color="#0e0a10"/></linearGradient>
+    <linearGradient id="dsh-sr-settings-accent"><stop offset="0" stop-color="#fb7d95"/><stop offset="1" stop-color="#7aaaff"/></linearGradient>
+    <linearGradient id="dsh-sr-settings-stripe"><stop offset="0" stop-color="#fb7d95" stop-opacity=".55"/><stop offset=".5" stop-color="#7aaaff" stop-opacity=".55"/><stop offset="1" stop-color="#fb7d95" stop-opacity=".55"/></linearGradient>
+    <linearGradient id="dsh-sr-settings-chip"><stop offset="0" stop-color="#fb7d95" stop-opacity=".16"/><stop offset="1" stop-color="#7aaaff" stop-opacity=".10"/></linearGradient>
+    <linearGradient id="dsh-sr-settings-tile" x2="100%" y2="100%"><stop offset="0" stop-color="#fb7d95" stop-opacity=".20"/><stop offset="1" stop-color="#c2415f" stop-opacity=".24"/></linearGradient>
+    <radialGradient id="dsh-sr-settings-glow-a" gradientUnits="userSpaceOnUse" cx="1014.8" cy="0" r="330"><stop offset="0" stop-color="#fb7d95" stop-opacity=".22"/><stop offset="1" stop-color="#fb7d95" stop-opacity="0"/></radialGradient>
+    <radialGradient id="dsh-sr-settings-glow-b" gradientUnits="userSpaceOnUse" cx="0" cy="720" r="300"><stop offset="0" stop-color="#7aaaff" stop-opacity=".14"/><stop offset="1" stop-color="#7aaaff" stop-opacity="0"/></radialGradient>
+    <pattern id="dsh-sr-settings-grid" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M34 .5H.5V34" fill="none" stroke="#fff" stroke-opacity=".05"/></pattern>
+  </defs>
+  <style>
+    #dsh-sr-settings .strong, #dsh-sr-settings .key { fill:#f2f5fb; font-weight:700; }
+    #dsh-sr-settings .key { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace; font-size:13px; }
+    #dsh-sr-settings .copy { fill:#d6deec; fill-opacity:.82; font-size:12.5px; }
+    #dsh-sr-settings .muted { fill:#94a0b6; fill-opacity:.85; }
+    #dsh-sr-settings .pink, #dsh-sr-settings .value { fill:#fb7d95; font-weight:700; }
+    #dsh-sr-settings .value { font-size:13px; text-anchor:end; }
+    #dsh-sr-settings .panel { fill:#fff; fill-opacity:.045; stroke:#fff; stroke-opacity:.10; }
+    #dsh-sr-settings .rule { fill:none; stroke:#fff; stroke-opacity:.10; }
+    #dsh-sr-settings .chip { fill:url(#dsh-sr-settings-chip); stroke:#fb7d95; stroke-opacity:.4; }
+    #dsh-sr-settings .tile { fill:url(#dsh-sr-settings-tile); stroke:#fb7d95; stroke-opacity:.28; }
+    #dsh-sr-settings .icon { fill:none; stroke:#fb7d95; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+  </style>
+  <rect width="1180" height="720" fill="url(#dsh-sr-settings-bg)"/>
+  <rect width="1180" height="720" fill="url(#dsh-sr-settings-glow-a)"/><rect width="1180" height="720" fill="url(#dsh-sr-settings-glow-b)"/>
+  <rect width="1180" height="720" fill="url(#dsh-sr-settings-grid)"/><rect width="1180" height="3" fill="url(#dsh-sr-settings-stripe)" opacity=".9"/>
+  <text x="56" y="48" font-size="13" font-weight="700" fill="url(#dsh-sr-settings-accent)">DSH PLUGIN · SETTINGS CARD</text>
+  <text x="56" y="88" font-size="32" class="strong">Fourteen fields, one rescue rhythm</text>
+  <text x="56" y="120" font-size="15" class="muted">The card is the reference: values are read at the next decision; three requestRetry* knobs stay off-card.</text>
+  <rect x="928" y="48" width="132" height="32" rx="16" class="chip"/><circle cx="948" cy="64" r="3.5" fill="#fb7d95"/><text x="960" y="68" font-size="13" class="pink">14 fields · live</text>
+  <rect x="1072" y="38" width="52" height="52" rx="16" class="tile"/><path class="icon" transform="translate(1086 52)" d="M4 21v-7 M4 10V3 M12 21v-9 M12 8V3 M20 21v-5 M20 12V3 M1 14h6 M9 8h6 M17 16h6"/>
+  <g transform="translate(56 148)">
+    <rect width="522" height="488" rx="18" class="panel"/><path class="rule" d="M20 58.5H502 M20 224.5H502"/>
+    <rect x="20" y="16" width="32" height="32" rx="10" class="tile"/><path class="icon" transform="translate(27 23) scale(.75)" d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>
+    <text x="64" y="38" font-size="17" class="strong">Switches &amp; resume</text><rect x="418" y="19" width="84" height="26" rx="13" class="chip"/><text x="460" y="36" font-size="12" text-anchor="middle" class="pink">6 fields</text>
+    <text x="20" y="83" font-size="15" class="strong">Master switches</text>
+    <g transform="translate(20 110)"><text class="key">enabled</text><text x="482" class="value">on</text><text y="17" class="copy">Off stops all three auto actions and request 429; manual entries stay</text></g>
+    <g transform="translate(20 174)"><text class="key">providerExcludes</text><text x="482" class="value">resume only</text><text y="17" class="copy">Exact, case-sensitive; continue, unfinished and 429 ignore it</text></g>
+    <text x="20" y="249" font-size="15" class="strong">Automatic resume</text><rect x="418" y="232" width="84" height="24" rx="12" class="chip"/><text x="460" y="248" font-size="12" text-anchor="middle" class="pink">4 fields</text>
+    <g transform="translate(20 278)"><text class="key">resumeDelayMs</text><text x="482" class="value">10s</text><text y="17" class="copy">Wait 10 seconds after a transient failure</text></g>
+    <g transform="translate(20 334)"><text class="key">resumeCooldownMs</text><text x="482" class="value">120s</text><text y="17" class="copy">Minimum gap between two resumes in a session</text></g>
+    <g transform="translate(20 390)"><text class="key">maxResumes</text><text x="482" class="value">3</text><text y="17" class="copy">Resume cap across consecutive turns</text></g>
+    <g transform="translate(20 446)"><text class="key">chainResumeDelayMs</text><text x="482" class="value">60s</text><text y="17" class="copy">Chained failure crosses the rate-limit window; bypasses cooldown</text></g>
+  </g>
+  <g transform="translate(602 148)">
+    <rect width="522" height="488" rx="18" class="panel"/><path class="rule" d="M20 58.5H502 M20 224.5H502"/>
+    <rect x="20" y="16" width="32" height="32" rx="10" class="tile"/><g class="icon" transform="translate(27 23) scale(.75)"><path d="M10 2h4 M12 14l3-3"/><circle cx="12" cy="14" r="8"/></g>
+    <text x="64" y="38" font-size="17" class="strong">Continue &amp; catch-up</text><rect x="418" y="19" width="84" height="26" rx="13" class="chip"/><text x="460" y="36" font-size="12" text-anchor="middle" class="pink">8 fields</text>
+    <text x="20" y="83" font-size="15" class="strong">Truncated output</text><rect x="418" y="66" width="84" height="24" rx="12" class="chip"/><text x="460" y="82" font-size="12" text-anchor="middle" class="pink">3 fields</text>
+    <g transform="translate(20 110)"><text class="key">continueDelayMs</text><text x="482" class="value">3s</text><text y="17" class="copy">Continue 3 seconds after a max-tokens stop</text></g>
+    <g transform="translate(20 152)"><text class="key">continueCooldownMs</text><text x="482" class="value">60s</text><text y="17" class="copy">Wait between two continues</text></g>
+    <g transform="translate(20 194)"><text class="key">maxContinues</text><text x="482" class="value">3</text><text y="17" class="copy">Continue cap across consecutive turns</text></g>
+    <text x="20" y="249" font-size="15" class="strong">Open todos</text><rect x="418" y="232" width="84" height="24" rx="12" class="chip"/><text x="460" y="248" font-size="12" text-anchor="middle" class="pink">5 fields</text>
+    <g transform="translate(20 278)"><text class="key">resumeOnOpenTodos</text><text x="482" class="value">on</text><text y="17" class="copy">Catch up when a completed turn leaves todos open</text></g>
+    <g transform="translate(20 320)"><text class="key">unfinishedDelayMs</text><text x="482" class="value">5s</text><text y="17" class="copy">Wait 5 seconds before catch-up</text></g>
+    <g transform="translate(20 362)"><text class="key">unfinishedCooldownMs</text><text x="482" class="value">120s</text><text y="17" class="copy">Minimum gap between catch-ups</text></g>
+    <g transform="translate(20 404)"><text class="key">maxUnfinished</text><text x="482" class="value">2</text><text y="17" class="copy">Catch-up quota; refills when the list closes</text></g>
+    <g transform="translate(20 446)"><text class="key">unfinishedSteerMode</text><text x="482" class="value">off</text><text y="17" class="copy">Steer in the same turn instead; off by default</text></g>
+  </g>
+  <path class="rule" d="M56 654.5H1124"/><text x="590" y="681" font-size="13" text-anchor="middle" class="muted">All 14 fields are read at the next decision; requestRetry* stays in config: and needs a restart.</text>
+</svg>

@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="dsh-sr-gates" width="1180" height="752" viewBox="0 0 1180 752" preserveAspectRatio="xMidYMid meet" role="img" aria-labelledby="dsh-sr-gates-title" aria-describedby="dsh-sr-gates-desc" xml:lang="en"
+     font-family="Inter, system-ui, -apple-system, 'Segoe UI', Arial, sans-serif" font-size="14" fill="#d6deec">
+  <title id="dsh-sr-gates-title">DSH plugin · Safety boundaries: five gates, one 429 waterfall</title>
+  <desc id="dsh-sr-gates-desc">Five gates govern automatic rescue: session scope, Schedule stand-down, the goal rule evaluated at fire time, a pre-fire check, and the quota ledger. A separate section shows request-level 429 handling through llm-retry and a capped ladder.</desc>
+  <defs>
+    <linearGradient id="dsh-sr-gates-bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0" stop-color="#140c11"/><stop offset="1" stop-color="#0e0a10"/></linearGradient>
+    <linearGradient id="dsh-sr-gates-accent"><stop offset="0" stop-color="#fb7d95"/><stop offset="1" stop-color="#7aaaff"/></linearGradient>
+    <linearGradient id="dsh-sr-gates-stripe"><stop offset="0" stop-color="#fb7d95" stop-opacity=".55"/><stop offset=".5" stop-color="#7aaaff" stop-opacity=".55"/><stop offset="1" stop-color="#fb7d95" stop-opacity=".55"/></linearGradient>
+    <linearGradient id="dsh-sr-gates-chip"><stop offset="0" stop-color="#fb7d95" stop-opacity=".16"/><stop offset="1" stop-color="#7aaaff" stop-opacity=".10"/></linearGradient>
+    <linearGradient id="dsh-sr-gates-tile" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0" stop-color="#fb7d95" stop-opacity=".20"/><stop offset="1" stop-color="#c2415f" stop-opacity=".24"/></linearGradient>
+    <radialGradient id="dsh-sr-gates-glow-a" gradientUnits="userSpaceOnUse" cx="1014.8" cy="0" r="330"><stop offset="0" stop-color="#fb7d95" stop-opacity=".22"/><stop offset="1" stop-color="#fb7d95" stop-opacity="0"/></radialGradient>
+    <radialGradient id="dsh-sr-gates-glow-b" gradientUnits="userSpaceOnUse" cx="0" cy="752" r="300"><stop offset="0" stop-color="#7aaaff" stop-opacity=".14"/><stop offset="1" stop-color="#7aaaff" stop-opacity="0"/></radialGradient>
+    <pattern id="dsh-sr-gates-grid" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M34 .5H.5V34" fill="none" stroke="#fff" stroke-opacity=".05"/></pattern>
+  </defs>
+  <rect width="1180" height="752" fill="url(#dsh-sr-gates-bg)"/>
+  <rect width="1180" height="752" fill="url(#dsh-sr-gates-glow-a)"/><rect width="1180" height="752" fill="url(#dsh-sr-gates-glow-b)"/>
+  <rect width="1180" height="752" fill="url(#dsh-sr-gates-grid)"/><rect width="1180" height="3" fill="url(#dsh-sr-gates-stripe)" opacity=".9"/>
+  <g fill="#fff" fill-opacity=".045" stroke="#fff" stroke-opacity=".10">
+    <rect x="48" y="136" width="532" height="410" rx="16"/><rect x="600" y="136" width="532" height="410" rx="16"/><rect x="48" y="566" width="1084" height="104" rx="16"/>
+  </g>
+  <path d="M68 196H560 M620 196H1112 M68 294H560 M620 294H1112 M68 394H560 M620 468H1112 M324 584V652 M48 690H1132" fill="none" stroke="#fff" stroke-opacity=".10"/>
+  <g fill="url(#dsh-sr-gates-tile)" stroke="#fb7d95" stroke-opacity=".28">
+    <rect x="1084" y="35" width="48" height="48" rx="14"/><rect x="68" y="152" width="32" height="32" rx="9"/><rect x="620" y="152" width="32" height="32" rx="9"/><rect x="68" y="602" width="32" height="32" rx="9"/>
+  </g>
+  <g fill="url(#dsh-sr-gates-chip)" stroke="#fb7d95" stroke-opacity=".4">
+    <rect x="886" y="44" width="186" height="30" rx="15"/><rect x="480" y="156" width="80" height="24" rx="12"/><rect x="1032" y="156" width="80" height="24" rx="12"/>
+    <rect x="620" y="333" width="88" height="28" rx="14"/><rect x="716" y="333" width="90" height="28" rx="14"/><rect x="814" y="333" width="108" height="28" rx="14"/>
+  </g>
+  <g fill="none" stroke="#fb7d95" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path transform="translate(1096 47)" d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>
+    <g transform="translate(75 159) scale(.75)"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></g>
+    <g transform="translate(627 159) scale(.75)"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></g>
+    <path transform="translate(75 609) scale(.75)" d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z M22 12.65l-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65 M22 17.65l-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/>
+  </g>
+  <g fill="#fb7d95">
+    <circle cx="904" cy="59" r="3.5"/><circle cx="72" cy="235" r="2.5"/><circle cx="72" cy="255" r="2.5"/><circle cx="72" cy="275" r="2.5"/>
+    <circle cx="72" cy="335" r="2.5"/><circle cx="72" cy="355" r="2.5"/><circle cx="72" cy="375" r="2.5"/><circle cx="624" cy="235" r="2.5"/><circle cx="624" cy="255" r="2.5"/><circle cx="624" cy="275" r="2.5"/>
+  </g>
+  <text x="48" y="39" font-size="13" font-weight="700" fill="url(#dsh-sr-gates-accent)">DSH PLUGIN · SAFETY BOUNDARIES</text>
+  <text x="48" y="76" font-size="34" font-weight="700" fill="#f2f5fb">Five gates, one 429 waterfall</text>
+  <text x="48" y="109" font-size="15" fill="#94a0b6" fill-opacity=".85">Scheduling rules and fire-time checks govern automatic rescue; the quota ledger keeps rescues finite.</text>
+  <text x="918" y="64" font-size="13" font-weight="700" fill="#fb7d95">5 gates · 1 ledger</text>
+  <text x="110" y="174" font-size="17" font-weight="700" fill="#f2f5fb">Rescue eligibility</text><text x="520" y="172" text-anchor="middle" font-size="12" font-weight="700" fill="#fb7d95">3 gates</text>
+  <text x="68" y="218" font-size="15.5" font-weight="700" fill="#f2f5fb">Session scope</text>
+  <text x="84" y="240" fill-opacity=".82">Root sessions only; subagents are never auto-injected
+    <tspan x="84" y="260"><tspan font-family="monospace">aborted</tspan> / <tspan font-family="monospace">interrupted</tspan> turns never auto-resume</tspan>
+    <tspan x="84" y="280"><tspan font-family="monospace">ask_user_question</tspan> suppresses catch-up</tspan></text>
+  <text x="68" y="318" font-size="15.5" font-weight="700" fill="#f2f5fb">Schedule stand-down</text>
+  <text x="84" y="340" fill-opacity=".82">Turns opened by the official Schedule reminder <tspan x="84" y="360">All three automatic actions stand down</tspan> <tspan x="84" y="380">Manual entries stay available</tspan></text>
+  <text x="68" y="418" font-size="15.5" font-weight="700" fill="#f2f5fb">Goal at fire time</text>
+  <text x="68" y="440" fill-opacity=".82"><tspan font-family="monospace" fill="#fb7d95">active</tspan> + <tspan font-family="monospace" fill="#fb7d95">armed</tspan>: stand down; never override an armed driver</text>
+  <text x="68" y="462" fill-opacity=".82"><tspan font-family="monospace" fill="#fb7d95">active</tspan> + <tspan font-family="monospace" fill="#fb7d95">disarmed</tspan>: can take over</text>
+  <text x="68" y="484" fill-opacity=".82"><tspan font-family="monospace">paused</tspan> / <tspan font-family="monospace">blocked</tspan> / <tspan font-family="monospace">complete</tspan> / unreadable: never overridden</text>
+  <text x="68" y="515" font-size="13.5" fill="#94a0b6" fill-opacity=".85">Decided at fire time, not at failure time.</text>
+  <text x="662" y="174" font-size="17" font-weight="700" fill="#f2f5fb">Fire time &amp; ledger</text><text x="1072" y="172" text-anchor="middle" font-size="12" font-weight="700" fill="#fb7d95">2 gates</text>
+  <text x="620" y="218" font-size="15.5" font-weight="700" fill="#f2f5fb">Pre-fire check</text>
+  <text x="636" y="240" fill-opacity=".82">Agent gone / not <tspan font-family="monospace">idle</tspan> / inbox queued <tspan x="636" y="260">Or a newer turn started: void silently</tspan> <tspan x="636" y="280">No quota spent, no cooldown entered</tspan></text>
+  <text x="620" y="318" font-size="15.5" font-weight="700" fill="#f2f5fb">Quota ledger</text>
+  <g text-anchor="middle" font-size="12" font-weight="700" fill="#fb7d95"><text x="664" y="352">resume 3</text><text x="761" y="352">continue 3</text><text x="868" y="352">unfinished 2</text></g>
+  <text x="620" y="383" fill-opacity=".82">Any <tspan font-family="monospace">completed</tspan> turn resets resume / continue <tspan x="620" y="405">unfinished refills only when the todo list closes</tspan>
+    <tspan x="620" y="427">A chained failure bypasses cooldown only;</tspan> <tspan x="620" y="447">quota and excludes still apply</tspan></text>
+  <text x="620" y="489" font-size="13.5" fill="#94a0b6" fill-opacity=".85">Ledger caps: 200 sessions · 64 suspended · 64 pending pass
+    <tspan x="620" y="511">Injection is a user-role message; tokens and quota keep being spent</tspan></text>
+  <text x="110" y="624" font-size="17" font-weight="700" fill="#f2f5fb">429 waterfall</text>
+  <text x="348" y="600" fill-opacity=".82">Ask downstream <tspan font-family="monospace">llm-retry</tspan> first; only a pass enters the ladder
+    <tspan x="348" y="622"><tspan font-family="monospace">Retry-After</tspan> wins; above the cap settles terminally</tspan></text>
+  <text x="348" y="644" font-size="13.5" fill="#94a0b6" fill-opacity=".85">Request-level retry ignores <tspan font-family="monospace">providerExcludes</tspan></text>
+  <text x="590" y="712" text-anchor="middle" font-size="13.5" fill="#94a0b6" fill-opacity=".85">host writes no file and makes no network call; <tspan x="590" y="732">Remote sessionRescue has 7 methods; lesson-loop receives facts only.</tspan></text>
+</svg>

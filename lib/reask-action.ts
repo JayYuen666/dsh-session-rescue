@@ -8,7 +8,7 @@ import type {
   RemoteResult,
 } from "@deepseek-ai/dsh-typert-protocol";
 import type { TextBlock } from "@deepseek-ai/dsh-llm";
-import { isRecord } from "@jayyuen66/dsh-plugin-shared/lib/record";
+import { isRecord } from "@jayyuen66/dsh-plugin-shared/tool";
 
 /** 业务动作的失败支（client-entry 的 sendSameSession/forkAndSend 共用同一形状）。 */
 export interface RemoteFailure {

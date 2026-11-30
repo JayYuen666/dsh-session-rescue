@@ -17,7 +17,7 @@ import {
 } from "../lib/turn-scope.ts";
 import type { TranscriptNode, TranscriptView } from "../lib/turn-scope.ts";
 // 官方 `ToolCallHead.args`（installed dsh-client-ui-conversation 的
-// client/contract/records.d.ts:270）是必选位，类型 `ToolArgs` = `PartialArguments`——一个带
+// client/contract/records.d.ts）是必选位，类型 `ToolArgs` = `PartialArguments`——一个带
 // private 字段的**类**，造不出字面量，只能走静态工厂（测试期依赖，生产代码不引）。
 import { PartialArguments } from "@deepseek-ai/dsh-util-values";
 

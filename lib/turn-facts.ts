@@ -7,7 +7,7 @@
  * **异步**的，而本包的「触发前校验」与紧随其后的注入同处一个同步块——那正是本包不变量
  * 的支点（quality-gate 能 await 是因为它的读点在 `@mode serial` 监听器内，本包的在宿主
  * 定时器回调里）。`stateOf()` 同步交出已物化的当前态（installed
- * @deepseek-ai/dsh-session-projection/lib/types/index.d.ts:167-175），时序与迁移前逐字一致，
+ * @deepseek-ai/dsh-session-projection/lib/types/index.d.ts），时序与迁移前逐字一致，
  * 并顺带消掉 findings 记的「agent/status→idle 每次全量 readEvents 是 O(n)」那条 P2。
  *
  * 等价性是本模块的全部要害，做法是**只在能被精确复现时才采信投影**，否则交回
@@ -28,7 +28,7 @@
 import { z } from "zod";
 import type { SessionEvent, SessionHeader, SessionLogOffset } from "@deepseek-ai/dsh-session";
 import type { ProjectionDefinition } from "@deepseek-ai/dsh-session-projection";
-import { fieldOf, isRecord } from "@jayyuen66/dsh-plugin-shared/lib/record";
+import { fieldOf, isRecord } from "@jayyuen66/dsh-plugin-shared/tool";
 import type { TurnReview } from "./turn-review.ts";
 // 未闭合规则必须与同步扫描同源（test/property/turn-facts.property.test.ts 钉着两侧逐项
 // 同解）；事件读取器与白名单统一在 lib/event-fields.ts，两处不再各抄一份。

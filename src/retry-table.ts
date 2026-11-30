@@ -80,6 +80,7 @@ function presetOfRow(row: RetryProviderRow): string {
 // 不是官方默认码表。
 const OFFICIAL_DEFAULT_RETRY_CODES: readonly string[] = [
   "EMPTY_RESPONSE",
+  "INVALID_TOOL_ARGUMENTS",
   "RATE_LIMIT",
   "SERVER",
   "TIMEOUT",
@@ -113,7 +114,7 @@ function codesEqualSet(left: readonly string[], right: readonly string[]): boole
  *  - default 产出：normal/5/官方默认码表；
  *  - off 产出：normal/0/[RATE_LIMIT]（normal/0 但码表为空表意味着只手写了关闭——照旧确认）；
  *  - always 产出：mode always 且码表为空表/默认码表（次数在 always 档不起作用，不计手写）；
- *  - enhanced 产出：码表恰为预设六码（host 合并只增不删，现行无自定义码时恰为六码），
+ *  - enhanced 产出：码表恰为预设七码（host 合并只增不删，现行无自定义码时恰为七码），
  *    次数沿用现行——但 preset 链写不出的次数（非 5/0）只能来自更早的手写配置，仍算手写。
  *  盲区（与投影能力同界，确认门与状态点都看不见）：backoff 不在投影里，恰为上述形状
  *  但手写过 backoff 的行检测不出来；enhanced 产出把上游手写的关闭（0 次）沿用下来时

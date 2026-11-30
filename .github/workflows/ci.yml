@@ -294,16 +294,9 @@ jobs:
             if (!existsSync(file)) throw new Error(`${key} 的目标没随包发出：${target}`);
             if (statSync(file).size === 0) throw new Error(`${key} 的目标是空文件：${target}`);
           }
-          // 类型声明：exports["."].types 与 package.json 顶层的 types 都要在 tarball 里。
-          // 这里只判存在性——`.d.ts` 不是可 import 的模块，真判类型解析得在消费方
-          // 装一次 tsc，那是另一条更重的腿；本步要拦的是「files 漏了 types/」这一类。
-          const typesTargets = [manifest.types, manifest.exports["."]?.types].filter(
-            (t) => typeof t === "string",
-          );
-          if (typesTargets.length === 0) throw new Error("package.json 没声明 types，类型面无从验起");
-          for (const t of typesTargets) {
-            if (!existsSync(path.join(pkgDir, t))) throw new Error(`types 目标没随包发出：${t}`);
-          }
+          // 0.1.19 起发布面不再随包发 `types/` 声明（`exports["."]` 只剩运行期映射），
+          // 这里不再要求 tarball 里有 `.d.ts`：那条判据与声明链一起退役，留着会把
+          // 「已经按计划删掉类型面」误报成产物缺陷。
           const patchRel = manifest.dsh?.bundle?.patch;
           if (!patchRel) throw new Error("package.json 缺 dsh.bundle.patch：宿主不会把它 reconcile 进层栈");
           const patch = path.join(pkgDir, patchRel);
@@ -354,7 +347,7 @@ jobs:
           console.log(
             "装载通过：apply / Config / bundle patch 就位；exports 解引用",
             esmSubs.length, "条 ESM +", clientSubs.length, "条客户端外壳 +", jsonSubs.length, "条 .json +",
-            resourceSubs.length, "条资源；types 目标", typesTargets.length, "条",
+            resourceSubs.length, "条资源",
           );
           '
 
@@ -404,7 +397,7 @@ jobs:
           # 后续步骤会跑仓库自己的 install/构建/测试脚本，也就跑得到依赖里的脚本。
           persist-credentials: false
       - name: 依赖审查
-        uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           # 高危即拦；低危只记录，否则一次上游披露会把所有仓的门都堵上。
           fail-on-severity: high

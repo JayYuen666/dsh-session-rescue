@@ -15,7 +15,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import plugin from "../host.ts";
 
-/** 宿主判 volatile 用的是**真值**（settings/src/schema.ts:38 `if (schema.meta?.volatile)`），
+/** 宿主判 volatile 用的是**真值**（settings/src/schema.ts 的 `if (schema.meta?.volatile)`），
  *  不是 `=== true`：写窄了会让「meta.volatile 是别的真值」那种 schema 在本测试替身里被判成
  *  非 volatile，而宿主照样把它投影进表单 ⇒ 测试绿、卡片少一项。 */
 function isVolatileField(node: SchemaNode): boolean {
@@ -86,7 +86,7 @@ function refsOf(read: () => Record<string, unknown>): Record<string, unknown> {
   // 快照 —— 真宿主从不给它们 .get()，给错了插件就读到一个函数。
   return Object.fromEntries(
     Object.entries(configDict()).map(([key, field]) =>
-      // 宿主判的是**真值**（settings/src/schema.ts:38 `if (schema.meta?.volatile)`），
+      // 宿主判的是**真值**（settings/src/schema.ts 的 `if (schema.meta?.volatile)`），
       // 不是 `=== true`：写窄了会让「meta.volatile 是别的真值」那种 schema 在本测试替身里
       // 被判成非 volatile，而宿主照样把它投影进表单 ⇒ 测试绿、卡片少一项。
       isVolatileField(field)
@@ -102,7 +102,7 @@ export function applyRescue(ctx: unknown, read: () => Record<string, unknown>): 
 }
 
 /** 本测试替身的读法与宿主 `plainSchema` 的分歧点，用一条断言钉住：宿主对
- *  `meta.role === "secret"` 的字段会**抹掉 default/required**（settings/src/schema.ts:22-24），
+ *  `meta.role === "secret"` 的字段会**抹掉 default/required**（settings/src/schema.ts），
  *  而 `schemaDefaults()` 读的是 raw `meta.default`。本包 Config 里没有任何 secret 字段，
  *  所以两份默认值今日同解；将来谁加了 secret 字段，这条就会红着提醒改读法。 */
 export function secretBearingFields(): string[] {
@@ -129,16 +129,16 @@ export function volatileFieldNames(): string[] {
 }
 
 /**
- * 复刻宿主 packages/settings/settings/src/schema.ts:37-47 的 volatileForm()：
+ * 复刻宿主 packages/settings/settings/src/schema.ts 的 volatileForm()：
  * 「自身标了 volatile」或「是 object 且子树里有可编辑字段」的字段才进表单。
  * @returns 顶层 object 时给表单字段名清单；叶子可编辑时给 []；
  *  null = 该子树没有任何可编辑字段 → 宿主 describe() 会整条跳过本条目
- *  （settings/src/index.ts:308-309），写入则抛 `has no volatile fields`（:386）。
+ *  （settings/src/index.ts），写入则抛 `has no volatile fields`（同文件）。
  *  （用 null 而不是 undefined 表"没有"：本仓 lint 的 consistent-return 把
  *  `return undefined` 记作无值返回，与同函数里的 `return []` 冲突。）
  */
 export function volatileFormOf(node: SchemaNode): string[] | null {
-  // 与宿主同步：按真值判（schema.ts:38），不按 === true。
+  // 与宿主同步：按真值判（schema.ts），不按 === true。
   if (isVolatileField(node)) {
     return [];
   }

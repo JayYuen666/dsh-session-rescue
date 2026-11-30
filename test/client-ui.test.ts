@@ -106,7 +106,7 @@ function fillTemplate(text: string, params: Record<string, unknown>): string {
  * （官方 `LocaleRuntime.translate` 在 active 语言与 fallback 链都 miss、且 common 命名空间
  * 也 miss 之后 `?? key` 的行为）。表按 `Record<string, string>` 承载而不是 `UiMessages`：
  * merge 进 `LocaleNamespaceMap` 之后 `TranslateNS<NS>` 的键域是「本包键 ∪ common 命名空间
- * 键」（官方 `LocaleKeysOf`，installed dsh-client-ui-slots/lib/types/index.d.ts:59），
+ * 键」（官方 `LocaleKeysOf`，installed dsh-client-ui-slots/lib/types/index.d.ts），
  * 按 `UiMessages` 索引那条并集在编译期就红（实测 `Property 'back' does not exist on type
  * 'UiMessages'`）。展开成字面量是为了拿到隐式索引签名（`UiMessages` 是 interface，
  * 本身给不出）。
@@ -394,7 +394,7 @@ function resetDomEnv(): void {
   mountHost = win.document.createElement("div") as unknown as HTMLElement;
   (win.document.body as unknown as { append: (child: Node) => void }).append(mountHost);
   // 重置 client apply 幂等守卫（globalThis.__sessionRescueApplied）：否则
-  // 首个用例 apply 后后续用例的 apply 直接 return，slot/样式均不注册。
+  // 首个用例 apply 后后续用例的 apply 直接 return，slot/locale 均不注册。
   globalThis.__sessionRescueApplied = undefined;
   resetStateStore();
   fetchCalls.length = 0;
@@ -881,9 +881,9 @@ interface MockClientCtx {
   openSessionCalls: string[];
   /** 让导航替身抛错：导航是可选服务，它失败不能带走已经 fork 的子会话与这次发送。 */
   openSessionThrows: boolean;
-  /** 0.1.7 的配置表单服务（installed dsh-client-ui-settings/lib/types/client/
-   *  config-form.d.ts:95-96 的 Context 增强）：取代已从宿主消失的 `settingsScope`。
-   *  `get` 的入参是 **profile 条目 id**（同文件 :142），这里记下来供装配断言。 */
+  /** 当前的配置表单服务（installed dsh-client-ui-settings/lib/types/client/
+   *  config-form.d.ts 的 Context 增强）：取代已从宿主消失的 `settingsScope`。
+   *  `get` 的入参是 **profile 条目 id**（同文件），这里记下来供装配断言。 */
   configForms: { get: (entryId: string) => MockClientCtx["scope"] };
   /** apply 取表单时交出的条目 id（= settings 命名空间，见 cordis.patch.yml）。 */
   formEntryIds: string[];
@@ -1005,8 +1005,8 @@ function makeClientCtx(): MockClientCtx {
       listeners.set(event, listener);
     },
     // 官方 `Context['get']` 是两条重载（已声明服务名 → `undefined | this[K]`，未声明名 →
-    // `any`，installed cordis/lib/types/reflect.d.ts:11-16），单个箭头签名同时满足不了两条，
-    // 故一次性投影到官方面（同 ctx-observe 的 effect 手法）。可选服务不建立依赖：本包只
+    // `any`，见 installed cordis 的 `Context["get"]`），单个箭头签名同时满足不了两条，
+    // 故一次性投影到官方面（与同类卡片的 effect 手法相同）。可选服务不建立依赖：本包只
     // `get("uiWorkspace")` 取导航，其它名字交回 undefined（等价宿主未装配该服务）。
     get: ((name: string): unknown =>
       name === "uiWorkspace"
@@ -1084,7 +1084,7 @@ function applyWithCtx(translator: Translate = tZh): MockClientCtx {
   return ctx;
 }
 
-describe("apply 装配（幂等守卫 / slot 注册 / css effect）", () => {
+describe("apply 装配（幂等守卫 / slot 注册 / 不写 document.head）", () => {
   beforeEach(resetDomEnv);
   afterEach(teardownDomEnv);
 
@@ -1150,11 +1150,18 @@ describe("apply 装配（幂等守卫 / slot 注册 / css effect）", () => {
     assert.equal(ctx.registers.length, 3, "panel unregister 生效");
   });
 
-  it("effect：apply claim 与 css 在卸载时清理", () => {
-    const ctx = applyWithCtx();
-    assert.equal(ctx.effects.length, 3, "apply claim + css + locale 字典 effect 各一个");
-    for (const fn of ctx.effects) {
-      fn();
+  it("effect：apply claim 与 locale 字典在卸载时清理，且不写 document.head", () => {
+    const append = vi.spyOn(document.head, "append");
+    try {
+      const ctx = applyWithCtx();
+      assert.equal(ctx.effects.length, 2, "apply claim + locale 字典 effect 各一个");
+      assert.equal(append.mock.calls.length, 0, "样式由宿主 renderer 管理");
+      for (const fn of ctx.effects) {
+        fn();
+      }
+      assert.equal(append.mock.calls.length, 0, "卸载路径也不得写 document.head");
+    } finally {
+      append.mockRestore();
     }
   });
 });
@@ -3447,7 +3454,7 @@ describe("RetryPolicySection 重试策略区块", () => {
                 hasQuota: false,
                 retryableCodes: [],
               },
-              // enhanced 产出（未改造基座）：normal/5/预设六码；次数 12 写不出，改 5。
+              // enhanced 产出（未改造基座）：normal/5/预设七码；次数 12 写不出，改 5。
               {
                 provider: "p-enhanced",
                 mode: "normal",
@@ -3455,6 +3462,7 @@ describe("RetryPolicySection 重试策略区块", () => {
                 hasQuota: true,
                 retryableCodes: [
                   "EMPTY_RESPONSE",
+                  "INVALID_TOOL_ARGUMENTS",
                   "RATE_LIMIT",
                   "SERVER",
                   "TIMEOUT",
@@ -5057,7 +5065,14 @@ describe("覆盖确认判据与码表编辑器状态", () => {
                 mode: "normal",
                 maxRetries: 5,
                 hasQuota: false,
-                retryableCodes: ["EMPTY_RESPONSE", "RATE_LIMIT", "SERVER", "TIMEOUT", "TRANSPORT"],
+                retryableCodes: [
+                  "EMPTY_RESPONSE",
+                  "INVALID_TOOL_ARGUMENTS",
+                  "RATE_LIMIT",
+                  "SERVER",
+                  "TIMEOUT",
+                  "TRANSPORT",
+                ],
               },
             ],
           },
@@ -5353,10 +5368,10 @@ describe("卡片双语（@deepseek-ai/dsh-client-locale 契约）", () => {
     assert.equal(ctx.locales[0].dicts.en.cardSummary, UI_MESSAGES.en.cardSummary);
   });
 
-  it("apply 取配置表单用的是本条目的 profile id（= 0.1.7 的 settings 命名空间）", () => {
-    // 0.1.7 没有 register 声明 ns 这一步：命名空间 = profile 条目 id（installed
-    // dsh-settings/lib/index.js:443 的 `ns: entry.options.id`），而 client 侧
-    // `configForms.get(entryId)`（installed config-form.d.ts:142）按同一个 id 取表单。
+  it("apply 取配置表单用的是本条目的 profile id（= 当前宿主的 settings 命名空间）", () => {
+    // 当前宿主没有 register 声明 ns 这一步：命名空间 = profile 条目 id（installed
+    // dsh-settings/lib/index.js 的 `ns: entry.options.id`），而 client 侧
+    // `configForms.get(entryId)`（installed config-form.d.ts）按同一个 id 取表单。
     // 取错 id 的形状是「卡片能打开、保存却写进别的条目」，两侧各写各的常量就会漂移，
     // 故这里把 client 取的 id 钉在 cordis.patch.yml 上（host.test.ts 用同一个 helper
     // 钉 host 侧），且只取一次。

@@ -205,7 +205,7 @@ async function mount(
         // 投影（含官方 locale）→ host 注入文案走中文默认。
         describe: () => [],
         mutate: async (): Promise<void> => undefined,
-        // `owner` 按官方面声明成可选位（installed dsh-settings/lib/types/index.d.ts:80-82
+        // `owner` 按官方面声明成可选位（installed dsh-settings/lib/types/index.d.ts
         // `configure(presentation, owner?: Fiber)`，文档明写「defaults to the calling
         // fiber」）：本替身原先把它写成必选，是替身在说谎。守卫 `owner?.uid` 保留。
         configure: (presentation: { auto?: boolean }, owner?: { uid?: unknown }) => {

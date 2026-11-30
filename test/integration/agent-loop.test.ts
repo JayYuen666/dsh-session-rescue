@@ -298,7 +298,7 @@ describe("真 AgentLoop 下的自动续跑", () => {
     rig = await boot(["quota_exceeded", "success"]);
     const { agent } = rig;
     await send(agent, "budget-burning task");
-    // 真宿主交出来的失败：code 由适配器归一（llm-deepseek/src/transport.ts:30 的
+    // 真宿主交出来的失败：code 由适配器归一（llm-deepseek/src/transport.ts 的
     // `isQuotaExceededError(detail) || status === 402`），单测里那几枚
     // `code:"insufficient_quota"` 的字面量并不是宿主真实交回的形。
     expect(rig.failures).toHaveLength(1);

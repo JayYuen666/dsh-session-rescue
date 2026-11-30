@@ -25,6 +25,7 @@ const PASS_DISPOSE_SESSION_ID = "pass-dispose";
 const CARRIER_DOWN_MESSAGE = "carrier down";
 /** llm-pi-ai 那条 describe 里已声明的 provider（retry-policy 白名单的唯一合法值）。 */
 const KNOWN_PROVIDER = "sensenova";
+const NON_ARRAY_SETTINGS = "not-an-array";
 /** 真适配器交回的限流载荷形状（集成层实测的字段），多处用例共用。 */
 const RATE_LIMIT_MESSAGE = "rate limit exceeded";
 
@@ -147,6 +148,23 @@ function createCtx(
     retryableCodes?: string[];
     /** 直接替换 sensenova 现行的 retryPolicy（覆盖 mode/backoff 等形状）。 */
     retryPolicy?: Record<string, unknown>;
+    /** `ctx.llm.listConfigurableProviders()` 的目录项（alpha.3 provider row）。 */
+    configurableProviders?: readonly {
+      provider: string;
+      settingsNs: string;
+      settingsPath: readonly string[];
+    }[];
+    /** 额外 describe 行：provider row 的 ns/value/schema/revision。 */
+    providerRows?: readonly {
+      ns: string;
+      value: unknown;
+      schema?: unknown;
+      revision?: number;
+    }[];
+    /** 直接替换 ctx.llm 的目录服务，用于坏形状降级用例。 */
+    llmDirectory?: unknown;
+    /** describe() 返回非数组，模拟 settings 投影形状坏掉。 */
+    describeNonArray?: boolean;
   } = {},
 ): MockCtx {
   const handlers: Record<string, (payload: unknown, next?: unknown) => unknown> = {};
@@ -182,7 +200,15 @@ function createCtx(
       if (opts.describeThrows === true) {
         throw new Error("settings describe down");
       }
-      const rows: { ns: string; value: unknown; revision: number | undefined }[] = [
+      if (opts.describeNonArray === true) {
+        return NON_ARRAY_SETTINGS;
+      }
+      const rows: {
+        ns: string;
+        value: unknown;
+        schema?: unknown;
+        revision: number | undefined;
+      }[] = [
         {
           ns: "llm-pi-ai",
           revision: opts.piAiRevision,
@@ -199,6 +225,9 @@ function createCtx(
           },
         },
       ];
+      for (const row of opts.providerRows ?? []) {
+        rows.push({ ...row, revision: row.revision });
+      }
       return opts.locale === undefined
         ? rows
         : [...rows, { ns: "locale", value: { preference: opts.locale } }];
@@ -274,6 +303,13 @@ function createCtx(
   }
   if (opts.lessonLoop === true) {
     provided.set("lessonLoop", lessonLoop);
+  }
+  if (opts.llmDirectory !== undefined) {
+    provided.set("llm", opts.llmDirectory);
+  } else if (opts.configurableProviders !== undefined) {
+    provided.set("llm", {
+      listConfigurableProviders: () => opts.configurableProviders,
+    });
   }
   const injections: { deps: string[]; activate: (child: MockInjectCtx) => void }[] = [];
   const childEffects: (() => void)[] = [];
@@ -1171,6 +1207,7 @@ describe("remote 写入的业务结果", () => {
       value["retryableCodes"],
       [
         "EMPTY_RESPONSE",
+        "INVALID_TOOL_ARGUMENTS",
         "RATE_LIMIT",
         "SERVER",
         "TIMEOUT",
@@ -1195,6 +1232,7 @@ describe("remote 写入的业务结果", () => {
     await remoteOf(dirtyCtx).retryPolicy({ provider: KNOWN_PROVIDER, preset: "enhanced" });
     assert.deepEqual(mutatedRetryPolicy(dirtyCtx)["retryableCodes"], [
       "EMPTY_RESPONSE",
+      "INVALID_TOOL_ARGUMENTS",
       "RATE_LIMIT",
       "SERVER",
       "TIMEOUT",
@@ -1296,6 +1334,69 @@ describe("remote 写入的业务结果", () => {
     applyPlugin(ctx2);
     const body = remoteOf(ctx2).retryProviders();
     assert.equal(body["ok"], false);
+  });
+
+  it("alpha.3 provider row：读根 retryPolicy，写同一 ns 的根路径（不拼 providers 字典）", async () => {
+    const rowNs = "llm-openai-compatible";
+    const rowProvider = "openai-compatible";
+    const rowCtx = createCtx({
+      configurableProviders: [{ provider: rowProvider, settingsNs: rowNs, settingsPath: [] }],
+      providerRows: [
+        {
+          ns: rowNs,
+          revision: 4,
+          schema: { dict: { retryPolicy: {} } },
+          value: {
+            retryPolicy: { mode: "normal", maxRetries: 2, retryableCodes: ["RATE_LIMIT"] },
+          },
+        },
+      ],
+    });
+    applyPlugin(rowCtx);
+    const listed = remoteOf(rowCtx).retryProviders();
+    const rows = listed["providers"] as {
+      provider: string;
+      maxRetries: number;
+      retryableCodes: string[];
+    }[];
+    const row = rows.find((entry) => entry.provider === rowProvider);
+    assert.ok(row, "provider row 必须出现在读面");
+    assert.equal(row.maxRetries, 2);
+    assert.deepEqual(row.retryableCodes, ["RATE_LIMIT"]);
+
+    const body = await remoteOf(rowCtx).retryPolicy({
+      provider: rowProvider,
+      preset: "custom",
+      retryableCodes: ["SERVER"],
+    });
+    assert.equal(body["ok"], true);
+    const [mutation] = rowCtx.mutations;
+    assert.ok(mutation);
+    assert.equal(mutation.ns, rowNs, "写的是 row 自己的命名空间");
+    const op = mutation.ops[0] as { path?: unknown } | undefined;
+    assert.deepEqual(op?.path, ["retryPolicy"]);
+    assert.equal(mutation.expectedRevision, 4);
+    assert.deepEqual(mutatedRetryPolicy(rowCtx)["retryableCodes"], ["SERVER"]);
+    assert.equal(mutatedRetryPolicy(rowCtx)["maxRetries"], 2, "custom 沿用现行次数");
+  });
+
+  it("provider row 的 schema 没有 retryPolicy（如 DeepSeek 单 section）→ 不列、不写", async () => {
+    const rowNs = "llm-deepseek-api-key";
+    const rowCtx = createCtx({
+      configurableProviders: [{ provider: "deepseek", settingsNs: rowNs, settingsPath: [] }],
+      providerRows: [{ ns: rowNs, schema: { dict: { apiKey: {} } }, value: { apiKey: "x" } }],
+    });
+    applyPlugin(rowCtx);
+    const listed = remoteOf(rowCtx).retryProviders();
+    const rows = listed["providers"] as { provider: string }[];
+    assert.equal(
+      rows.some((entry) => entry.provider === "deepseek"),
+      false,
+      "不支持 retryPolicy 的 row 不得画成可编辑行",
+    );
+    const body = await remoteOf(rowCtx).retryPolicy({ provider: "deepseek", preset: "off" });
+    assert.equal(body["status"], 400);
+    assert.equal(rowCtx.mutations.length, 0);
   });
 });
 
@@ -2496,7 +2597,7 @@ describe("宿主交回形状的真实性", () => {
   it("agent/error 把真失败裹进 AggregateError 的 cause 时仍然续跑", async () => {
     // 形状出处：agent-loop 在「步骤失败且待写工具结果也落不了盘」时抛
     // `new AggregateError([error, other], …, { cause: error })`
-    // （packages/core/agent-loop/src/agent.ts:353 与 :496）——`.failure` 只在原失败上。
+    // （packages/core/agent-loop/src/agent.ts 两处）——`.failure` 只在原失败上。
     // 只读 `error.failure` 的话，一次货真价实的 429 会被当成「没有失败可分类」
     // 而一律判永久 → 该续跑的回合永不续跑。
     const ctx = createCtx();
@@ -2639,7 +2740,7 @@ describe("宿主交回形状的真实性", () => {
 
   it("retry-policy 只接受 llm-pi-ai 已声明的 provider（路径段不来自请求体）", async () => {
     // 这一位会被拼进 `providers.<provider>.retryPolicy` 的路径，而宿主会替缺失的
-    // 中间层建对象（官方 settings/src/index.ts:101-105）：不校验白名单就等于让
+    // 中间层建对象（官方 settings/src/index.ts）：不校验白名单就等于让
     // 请求体里的任意字符串在**别的条目**的持久配置里开一个新键，带换行的键还原样进日志。
     const ctx = createCtx();
     applyPlugin(ctx);
@@ -2659,7 +2760,7 @@ describe("宿主交回形状的真实性", () => {
   });
 
   it("投影注册表 register 抛错时降级为扫描，而不是把整条 fiber 炸掉", async () => {
-    // 真注册表在同键不同 stateVersion 时直接抛（session-projection/src/index.ts:281-285）。
+    // 真注册表在同键不同 stateVersion 时直接抛（session-projection/src/index.ts）。
     // 抛在 inject 回调里等于整个插件不再工作，与「注册表缺席就退回扫描」的既定
     // 降级承诺相反。
     const ctx = createCtx();
@@ -2840,7 +2941,7 @@ describe("宿主交回形状的真实性", () => {
   });
 
   it("providerRetryAfterMs 是 NaN 或负数时回落到固定阶梯，不跳过等待", async () => {
-    // 官方在构造期就丢掉 <=0 / 非有限的这个字段（llm/src/adapter-failure.ts:76-78），
+    // 官方在构造期就丢掉 <=0 / 非有限的这个字段（llm/src/adapter-failure.ts），
     // 所以这两枚都是漂移兜底：NaN 连 `> cap` 比较都过不掉（NaN 与任何数比都是
     // false），既不配当延迟也不配当「等不起」的信号，只能走阶梯。
     const [nanDelay, negativeDelay] = await Promise.all([
@@ -2851,5 +2952,46 @@ describe("宿主交回形状的真实性", () => {
     assert.ok(negativeDelay !== undefined, "负数 Retry-After 同样要排上退避");
     assert.equal(nanDelay, 2000, "阶梯第一档，而不是把 NaN 当延迟");
     assert.equal(negativeDelay, 2000, "阶梯第一档，而不是把 -5000 当延迟");
+  });
+
+  it("provider row 目录与 describe 的坏形状不会打掉 pi-ai 字典", () => {
+    const badDirectories: unknown[] = [
+      null,
+      {},
+      { listConfigurableProviders: () => NON_ARRAY_SETTINGS },
+      {
+        listConfigurableProviders: () => {
+          throw new Error("directory down");
+        },
+      },
+      {
+        listConfigurableProviders: () => [
+          null,
+          { provider: "", settingsNs: "empty", settingsPath: [] },
+          { provider: "bad-path", settingsNs: "bad-path", settingsPath: [1] },
+        ],
+      },
+      {
+        listConfigurableProviders: () => [
+          { provider: "sensenova", settingsNs: "llm-pi-ai", settingsPath: [] },
+          { provider: "nested", settingsNs: "nested", settingsPath: ["providers", "nested"] },
+        ],
+      },
+    ];
+    for (const llmDirectory of badDirectories) {
+      const ctx = createCtx({ llmDirectory });
+      applyPlugin(ctx);
+      const body = remoteOf(ctx).retryProviders();
+      assert.equal(body["ok"], true, "目录坏形状不能把已有的字典面降级掉");
+      const rows = body["providers"] as { provider: string }[];
+      assert.equal(
+        rows.some((row) => row.provider === KNOWN_PROVIDER),
+        true,
+      );
+    }
+
+    const noRows = createCtx({ describeNonArray: true });
+    applyPlugin(noRows);
+    assert.equal(remoteOf(noRows).retryProviders()["ok"], false);
   });
 });

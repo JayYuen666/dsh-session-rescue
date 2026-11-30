@@ -1,0 +1,12 @@
+// session-rescue/tsconfig.host.json —— host 半的独立程序，只做“无 DOM”检查。
+//
+// tsconfig.json 为 test/client-ui.test.ts 打开了 DOM；host.ts 与 lib/** 在 Node 里运行，
+// 误用 window / document 一类浏览器全局时不能跟着放行。发布声明退役后，这条检查由原先
+// 发布声明构建的 `lib: ["ES2024"]` 承担，现在搬到这里；include 只收宿主面。
+{
+  "extends": "@jayyuen66/dsh-plugin-shared/config/tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2024"]
+  },
+  "include": ["host.ts", "lib/**/*.ts"]
+}

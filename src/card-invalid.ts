@@ -18,9 +18,6 @@ import type { ReactNode } from "react";
 import { SaveBar } from "@jayyuen66/dsh-plugin-shared/client";
 import type { Translate } from "./ui-messages.ts";
 
-export { useInvalidFields } from "@jayyuen66/dsh-plugin-shared/client";
-export type { InvalidFields } from "@jayyuen66/dsh-plugin-shared/client";
-
 /** 保存条那一行需要的全部输入（都是卡片已经算好的东西，这里只负责摆位置）。 */
 export interface SettingsSaveBarProps {
   t: Translate;

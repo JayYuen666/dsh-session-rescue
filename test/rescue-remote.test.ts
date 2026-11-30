@@ -1,5 +1,5 @@
 // 客户端读取接口（官方 Typert Remote）的直测：descriptor 与宿主标记对质、边界码器、
-// 命名空间缺口的报错内容，以及七个读方法的位置传参。真实卡片链路在 test/client-ui.test.ts。
+// 命名空间缺口的报错内容，以及七个方法的位置传参。真实卡片链路在 test/client-ui.test.ts。
 import { describe, it } from "vitest";
 import assert from "node:assert/strict";
 import { Context } from "@deepseek-ai/cordis";
@@ -225,7 +225,7 @@ describe("客户端读取接口（官方 Typert Remote）", () => {
     assert.equal(createRescueReader({ get: () => ({ $mount: 42 }) }), undefined);
   });
 
-  it("七个读方法只挂一次命名空间，并把参数按位置传下去", async () => {
+  it("七个方法只挂一次命名空间，并把参数按位置传下去", async () => {
     const { namespace, calls } = namespaceOf();
     const { reader, mounts } = readerOf(namespace);
     assert.deepEqual(await reader.state(), { sessions: { s1: { status: "running" } } });
@@ -240,7 +240,7 @@ describe("客户端读取接口（官方 Typert Remote）", () => {
       preset: "normal",
     });
     assert.equal(mounts.length, 1, "七次调用共用同一次 $mount");
-    // $mount 的载荷就是网关注册命名空间的契约：包名写错或描述符传空时，七个读方法
+    // $mount 的载荷就是网关注册命名空间的契约：包名写错或描述符传空时，七个方法
     // 会静默不可用——两枚字段在此点名。
     const contribution = mounts[0] as { package?: unknown; descriptors?: unknown };
     assert.equal(contribution.package, PACKAGE_NAME, "$mount 上报的包名");

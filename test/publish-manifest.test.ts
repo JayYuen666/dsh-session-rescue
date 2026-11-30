@@ -11,23 +11,17 @@
 // 有用，对读者只是困惑，且没有人能从中重建当时的上下文。只扫注释行与文档；夹具里的日期
 // （modifiedAfter 之类的边界值）是数据，不在禁止名单内。
 //
-// 第三组门禁盯**声明产物**：`types/` 整目录进 `files`，于是它的四类静默故障都没有运行期信号
-// ——入口声明缺失、声明停在上一版源码上、声明里带着构建机的本机路径或 pnpm 的内容寻址目录、
-// 相对说明符还指着源码 `.ts`。这些全都只能在发布前拦。
-//
-// 第四组门禁管 registry 侧的元数据与宿主发现机制：本包靠 `dsh` 段被宿主认出条目与客户端半，靠
+// 第三组门禁管 registry 侧的元数据与宿主发现机制：本包靠 `dsh` 段被宿主认出条目与客户端半，靠
 // `engines`/peer 被版本门校验，靠 keywords/homepage/bugs 被检索与反馈找回。这些字段拼错不会
 // 让任何用例变红，只会让包在 registry 上沉默地难找，或装上去才发现宿主不认识它。
 //
-// 第五组门禁把随包文档的版本声明绑到 manifest：CHANGELOG 顶部条目、两份 README 的宿主窗口
+// 第四组门禁把随包文档的版本声明绑到 manifest：CHANGELOG 顶部条目、两份 README 的宿主窗口
 // 与 dsh 徽章都从 `package.json` 当场实测。这三处各自抄一份时，改 manifest 不动文档不会红，
 // 而发布出去的 tarball 会带着一套与安装门不一致的兼容性声明。
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
-import assert from "node:assert/strict";
 import { describe, expect, it } from "vitest";
-import { canonicalizeDeclarationSpecifiers, listDeclarations } from "../build-types.mjs";
 
 const pkgDir = path.join(import.meta.dirname, "..");
 
@@ -155,8 +149,8 @@ async function expand(shape: PatternShape): Promise<string[]> {
     return [];
   }
   const dir = path.join(pkgDir, shape.dir);
-  // 目录不存在时按空集合处理：`types/` 在 .gitignore 里，fresh clone 没跑 build:types 时
-  // 不存在；让 readdir 抛 ENOENT 会把整份用例一起红在与成因无关的栈上。
+  // 目录不存在时按空集合处理：`files` 里某条目录可能只在构建后存在；让 readdir 抛 ENOENT
+  // 会把整份用例一起红在与成因无关的栈上。
   if (!existsSync(dir) || !statSync(dir).isDirectory()) {
     return [];
   }
@@ -220,13 +214,10 @@ const README_ZH = "README.zh-CN.md";
 
 const ALWAYS_SHIPPED = ["package.json", README_EN, README_ZH, "LICENSE"];
 
-/** 声明入口：`types` 字段与 `exports["."].types` 都指向它，宿主的类型声明由它落地。 */
-const DECLARATION_ENTRY = "types/host.d.ts";
-
 /**
  * 仓库归属（`<owner>/<repo>`）：homepage、bugs、repository 三条 URL 都由它对照。
  *
- * 四处各写一遍是漂移的温床（换 owner 时最容易漏 bugs.url），所以这里留唯一唯一来源。
+ * 四处各写一遍是漂移的温床（换 owner 时最容易漏 bugs.url），所以这里留唯一来源。
  * npm 名不从这里派生：registry 的作用域一律小写（`@jayyuen66`），而 GitHub 的 owner 大小写
  * 混用（`JayYuen666`），把两者绑成同一个常量会让其中一边写成错的字面量。
  */
@@ -236,27 +227,9 @@ const REPO_SLUG = "JayYuen666/dsh-session-rescue";
 const PKG_NAME = "@jayyuen66/dsh-session-rescue";
 
 /**
- * 源码后缀判定：`.d.ts` 是**产物**不是源码。
- *
- * `types/host.d.ts` 由 `build:types` 从 TS 源码 emit 出来，与 `host.js` 同为构建结果；直接写
- * `/\.tsx?$/u` 会把声明一并判成源码，于是补上 `types` 入口后这道门自己先红。负向后顾只放过
- * 声明，`host.ts` / `lib/x.ts` 指进来照样红。
+ * 源码后缀判定：发布面里只允许运行期产物，`.ts` / `.tsx` 一律算源码。
  */
-const SOURCE_SUFFIX = /(?<!\.d)\.tsx?$/u;
-
-/** types/ 声明产物的正文（两条声明内容检查共用同一段读取）。 */
-async function readTypeDeclarations(): Promise<{ file: string; text: string }[]> {
-  const produced = await listDeclarations(path.join(pkgDir, "types"), "");
-  // 空集在这里就断掉：两条内容检查都是 `for` 循环遍历这份清单，清单为空时它们逐字节
-  // 表现为「通过」——实测过：把读取器改成返回空数组，20 条用例全绿，禁止名单词可以随便进声明。
-  expect(produced.length, "types/ 没产出声明：两条声明内容检查会空转").toBeGreaterThan(0);
-  return Promise.all(
-    produced.map(async (file) => ({
-      file,
-      text: await readFile(path.join(pkgDir, "types", file), "utf8"),
-    })),
-  );
-}
+const SOURCE_SUFFIX = /\.tsx?$/u;
 
 /**
  * 读 manifest 与它应当发出去的文件清单。
@@ -383,98 +356,15 @@ describe("发布形态", () => {
     // 一次性封住这一类陷阱，而不是每加一份文档就补一条断言：文档名字越像「npm 自然会带上」，
     // 漏写进 `files` 就越安静——registry 页面看不出任何异常，只有真去找那份文件的人会发现它不在。
     const { shipped } = await readSurface();
+    // SECURITY.md 是仓库治理文件（GitHub 从仓库根读取），刻意不随包发布——npm 也不自动
+    // 附带它，进 tarball 只会多一份冗余；哪天要随包发，写进 files 即可回到这条判据。
     const docs = readdirSync(pkgDir)
-      .filter((name) => name.endsWith(".md"))
+      .filter((name) => name.endsWith(".md") && name !== "SECURITY.md")
       .toSorted();
     expect(docs.length, "包根至少该有一份 .md").toBeGreaterThan(0);
     for (const doc of docs) {
       expect(shipped.has(doc), `${doc} 不在发布面：写进 files，或确认它本就不该随包发`).toBe(true);
     }
-  });
-
-  it("声明入口存在，且 types/ 真的产出了声明文件", async () => {
-    // 存在性锚点：`types` 指向的文件若不在，npm 页面与 tsserver 都只会静默退化成「无类型
-    // 模块」，没有任何运行期信号——这类故障只能在这里钉住。
-    expect(existsSync(path.join(pkgDir, DECLARATION_ENTRY)), `${DECLARATION_ENTRY} 不存在`).toBe(
-      true,
-    );
-    const produced = await listDeclarations(path.join(pkgDir, "types"), "");
-    expect(produced.length, "types/ 至少该产出一个声明文件").toBeGreaterThan(0);
-  });
-
-  it("声明不比它派生的源码旧（types 不能停在上一版源码上）", async () => {
-    // 声明由 build-types.mjs 从 host.ts 与 lib/*.ts emit 出来，所以「声明过期」的**充要**表现就是
-    // 这批输入里至少有一个比声明新——build:types 没跑，或跑了但失败。不按导出名比：那要先
-    // import 产物，于是这道门反过来依赖 build 已经跑过，而单跑 `vitest` 时产物可能不存在。
-    // 声明入口在 .gitignore 里：fresh clone / 只跑 vitest 时它不存在，这条断言先红并
-    // 指到修复命令，而不是让 statSync 以不带路径信息的 ENOENT 收场。
-    const declarationPath = path.join(pkgDir, DECLARATION_ENTRY);
-    assert.ok(
-      existsSync(declarationPath),
-      `${DECLARATION_ENTRY} 不存在：请先运行 npm run build:types（新鲜度门读的是它的 mtime）`,
-    );
-    const declaredAt = statSync(declarationPath).mtimeMs;
-    // 输入框状态按 tsconfig 的规则递归收集（lib/**/*.ts），只枚举 lib 顶层时，lib 下
-    // 新增子目录的源文件改了不会让这道门红——静默失效。
-    const sources = readdirSync(path.join(pkgDir, "lib"), { recursive: true, encoding: "utf8" })
-      .map((name) => name.split(path.sep).join("/"))
-      .filter((name) => name.endsWith(".ts"))
-      .map((name) => path.join("lib", name));
-    sources.push("host.ts");
-    const stale = sources.filter((rel) => statSync(path.join(pkgDir, rel)).mtimeMs > declaredAt);
-    expect(
-      stale,
-      `types/ 比这些源文件旧：${stale.join("、")}——请运行 npm run build:types`,
-    ).toStrictEqual([]);
-  });
-
-  it("声明产物不含本机绝对路径或包管理器内部路径", async () => {
-    // 声明会原样进 tarball，而 tsc 常把 rootDir 之外解析到的真实路径写进类型里
-    // （`typeof import("/Users/…/node_modules/…")`）。那是构建机的家目录，不该发出去；
-    // `.pnpm/` 是 pnpm 的内容寻址目录名，出现即说明类型从硬链接路径解析来，消费方在自己
-    // 机器上解析不到。
-    const forbidden: readonly RegExp[] = [/\/(?:Users|home)\//u, /\.pnpm[\\/]/u];
-    for (const { file, text } of await readTypeDeclarations()) {
-      for (const pattern of forbidden) {
-        expect(pattern.test(text), `types/${file} 命中 ${pattern}`).toBe(false);
-      }
-    }
-  });
-
-  it("声明里的相对说明符都指向产物后缀（消费方才解析得到）", async () => {
-    // build-types.mjs 的存在理由：源码按 NodeNext 写 `./lib/x.ts`，tsc 会把说明符原样抄进
-    // .d.ts，而包里没有 `lib/x.ts`（只有 `types/lib/x.d.ts`）。留着 `.ts` 后缀，消费方解析
-    // `types/host.d.ts` 就指向一个不存在的文件。
-    for (const { file, text } of await readTypeDeclarations()) {
-      expect(
-        /from\s+["']\.{1,2}\/[^"']*\.ts["']/u.test(text),
-        `types/${file} 的相对说明符仍指源码 .ts：请运行 npm run build:types`,
-      ).toBe(false);
-    }
-  });
-
-  it("说明符改写只认说明符位置：字面量类型与注释里的路径原样留着", () => {
-    // 判据按「引号里像路径」来认会一路改到底：`export type P = "./lib/foo.ts"` 里的字符串是
-    // 一个字面量类型，它的值就是那串字符；改成 .js 等于把类型悄悄改掉，而消费方只会看到
-    // 「类型对不上」，看不出是构建脚本干的。JSDoc 示例里的路径同理。
-    const source = [
-      'export type Keep = "./lib/foo.ts";',
-      'import type { A } from "./lib/a.ts";',
-      'export * from "./lib/d.ts";',
-      'export declare function f(): import("./lib/e.ts").E;',
-      'declare module "./lib/f.ts" {}',
-      "/** 示例：'./lib/doc-example.ts' 不是说明符。 */",
-    ].join("\n");
-    expect(canonicalizeDeclarationSpecifiers(source)).toBe(
-      [
-        'export type Keep = "./lib/foo.ts";',
-        'import type { A } from "./lib/a.js";',
-        'export * from "./lib/d.js";',
-        'export declare function f(): import("./lib/e.js").E;',
-        'declare module "./lib/f.js" {}',
-        "/** 示例：'./lib/doc-example.ts' 不是说明符。 */",
-      ].join("\n"),
-    );
   });
 });
 
@@ -491,8 +381,8 @@ describe("宿主依赖的版本形状（升级防线）", () => {
     // 由 profile 副本挂载出来的 ToolRuntime，得到 undefined，于是 `.prepare(...)` 在**每一次**
     // 原生工具调用上抛 "Cannot read properties of undefined (reading 'prepare')"，整个 profile
     // 的工具一起失效。构建、类型检查与本包测试在此之前全部照绿，判据只能落在 manifest 面上。
-    // 本包确有两枚宿主包是运行期值导入（host.js 值导入 dsh-brand 与 schemastery），但它们落
-    // peer 就够了：说明符由宿主那一份解析，peer 与 dev 都不进 profile。
+    // 本包确有三枚宿主包是运行期值导入（host.js 值导入 dsh-brand、schemastery 与
+    // dsh-typert-protocol），但它们落 peer 就够了：说明符由宿主那一份解析，peer 与 dev 都不进 profile。
     const { manifest } = await readSurface();
     const leaked = Object.keys(manifest.dependencies ?? {}).filter((name) =>
       name.startsWith("@deepseek-ai/"),

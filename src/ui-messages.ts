@@ -6,8 +6,8 @@
 // 由宿主驱动、无需重载页面（见 client-entry.ts 的 apply）。官方字典是扁平字符串表
 // （`LocaleDictOf<NS> = Record<NS 的键, string>`），带变量的整句走官方 Translate 的
 // `{name}` 插值（宿主 `LocaleRuntime.translate` 同语义：`{x}` 缺失时原样留占位符）。
-import type { TranslateNS as OfficialTranslateNS } from "@deepseek-ai/dsh-client-ui-slots";
-import type { MessagesCatalog } from "@jayyuen66/dsh-plugin-shared/lib/locale";
+import type { TranslateNS as OfficialTranslateNS } from "@deepseek-ai/dsh-client-ui-slots/client";
+import type { MessagesCatalog } from "@jayyuen66/dsh-plugin-shared/client";
 
 /** 本包 client 侧（dock + 设置卡）产出的全部界面文案。 */
 export interface UiMessages {
@@ -212,10 +212,10 @@ export interface UiMessages {
 
 /**
  * 本包的文案命名空间 merge 进官方的 `LocaleNamespaceMap`（installed
- * `dsh-client-ui-slots/lib/types/index.d.ts:23`「Dictionary owners extend via declaration
- * merging (exactly like SlotMap)」，声明位 :30）。这一段是**承重**的，不是美化：不 merge
+ * `dsh-client-ui-slots/lib/types/client/index.d.ts`「Dictionary owners extend via declaration
+ * merging (exactly like SlotMap)」，同文件的声明位）。这一段是**承重**的，不是美化：不 merge
  * 时 `ctx.locale.bind(NS)` 只能落到官方那条**未类型化**重载（installed
- * `dsh-client-locale/lib/types/client/index.d.ts:226` 的 `bind(ns: string): Translate`，
+ * `dsh-client-locale/lib/types/client/index.d.ts` 的 `bind(ns: string): Translate`，
  * 返回 `Translate<string>`），卡片要的窄键集 `t` 就没有官方来源；而把 ClientCtx 那一位
  * 写成官方 `LocaleRuntime['bind']` 也走不通——官方每条都是双重载，目标类型同时含类型化
  * 与未类型化两条时，任何单一实现都满足不了（本包实测：`Type 'string' is not assignable to
@@ -225,7 +225,7 @@ export interface UiMessages {
  * 类型 `LocaleNs` 标注钉住（test/client-ui.test.ts 另断言注册时的 ns 与 cordis.patch.yml
  * 裸 `- id:` 同源）。
  */
-declare module "@deepseek-ai/dsh-client-ui-slots" {
+declare module "@deepseek-ai/dsh-client-ui-slots/client" {
   interface LocaleNamespaceMap {
     /** 本包 dock + 设置卡的全部界面文案键。 */
     "session-rescue": keyof UiMessages;
@@ -244,8 +244,8 @@ export type LocaleNs = typeof LOCALE_NS_KEY;
 
 /**
  * 卡片与 dock 取文案的函数形状：官方 `TranslateNS<N> = Translate<LocaleKeysOf<N>>`
- * （installed `dsh-client-ui-slots/lib/types/index.d.ts:67`，而 `Translate<K> =
- * (key: K, params?: Record<string, unknown>) => string`，同文件 :45）。函数类型归官方，
+ * （installed `dsh-client-ui-slots/lib/types/client/index.d.ts`，而 `Translate<K> =
+ * (key: K, params?: Record<string, unknown>) => string`，同文件）。函数类型归官方，
  * 键集就是上面 merge 的 `keyof UiMessages`（外加官方 `LocaleKeysOf` 一并放行的
  * `common` 命名空间键——那是宿主查不到键时的回落，运行时行为见其 `lookup`）。
  */
