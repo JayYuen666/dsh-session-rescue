@@ -70,7 +70,9 @@ function readPins(): Pin[] {
 describe("工作流 action 钉版", () => {
   it("每一条 uses 都钉在 40 位 SHA 且带语义化版本注释", () => {
     const files = workflowFiles();
+
     expect(files.length, "没有任何工作流文件").toBeGreaterThan(0);
+
     const unparsed = files.flatMap((file) =>
       readFileSync(path.join(workflowsDir, file), "utf8")
         .split("\n")
@@ -80,6 +82,7 @@ describe("工作流 action 钉版", () => {
             : [],
         ),
     );
+
     expect(
       unparsed,
       "这些 uses 不是「40 位 SHA + vX.Y.Z 注释」的形态：浮动 tag 或注释缺失",
@@ -111,6 +114,7 @@ describe("工作流 action 钉版", () => {
           ]
         : [];
     });
+
     expect(drifted, "同一 action 在不同 workflow 里用了不同版本").toStrictEqual([]);
   });
 });

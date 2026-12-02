@@ -210,6 +210,7 @@ describe("失败分类的证据次序（属性）", () => {
     fc.assert(
       fc.property(anyFailureArbitrary, (raw) => {
         const verdict = classifyFailure(payloadLike(raw));
+
         expect(verdict.transient).toBeTypeOf("boolean");
         expect(verdict.reason.length).toBeGreaterThan(0);
       }),
@@ -224,6 +225,7 @@ describe("失败分类的证据次序（属性）", () => {
         fc.constantFrom(0, 402, 429, 500, 503),
         (message, status) => {
           const verdict = classifyFailure({ code: "QUOTA", message, status });
+
           expect(
             verdict.transient,
             `QUOTA status=${status} message=${message} ⇒ ${verdict.reason}`,
@@ -245,6 +247,7 @@ describe("失败分类的证据次序（属性）", () => {
           status: 429,
           providerRetryAfterMs: retryAfter,
         });
+
         expect(verdict.transient, `${message} ⇒ ${verdict.reason}`).toBe(true);
       }),
       { numRuns: 100 },
@@ -262,12 +265,14 @@ describe("失败分类的证据次序（属性）", () => {
           status: 402,
           providerRetryAfterMs: retryAfter,
         });
+
         expect(verdict.transient, `retryAfter=${String(retryAfter)} ⇒ ${verdict.reason}`).toBe(
           true,
         );
       }),
       { numRuns: 50 },
     );
+
     expect(
       classifyFailure({ code: "QUOTA", message: "quota reached", status: 402 }).transient,
       "没给再来时刻 ⇒ 永久",
@@ -288,6 +293,7 @@ describe("失败分类的证据次序（属性）", () => {
             status,
             ...(retryAfter === undefined ? {} : { providerRetryAfterMs: retryAfter }),
           });
+
           expect(verdict.transient, `${code} 不该被当瞬时`).toBe(false);
           expect(isRequestRetryWorthy({ code, message, status })).toBe(false);
         },
@@ -333,6 +339,7 @@ describe("失败分类的证据次序（属性）", () => {
           status: info.status,
           ...(info.retryAfter === undefined ? {} : { providerRetryAfterMs: info.retryAfter }),
         });
+
         expect(
           verdict.transient,
           `code=${info.code} status=${String(info.status)} retry=${String(info.retryAfter)} message=${info.message} ⇒ ${verdict.reason}`,
@@ -368,6 +375,7 @@ describe("失败分类的证据次序（属性）", () => {
         // 所以「必须为 false」只在前件成立时才是判据——把它折进布尔式里，
         // 断言就与条件无关了（也满足 vitest/no-conditional-expect）。
         const turnSaysPermanent = !classifyFailure(failure).transient;
+
         expect(
           !turnSaysPermanent || waitThenResend || !isRequestRetryWorthy(payloadLike(failure)),
           `回合级永久 + 无任何「等一会再来」证据时，请求级不得原地重发：${failure.code} / ${failure.message} / ${String(failure.status)}`,

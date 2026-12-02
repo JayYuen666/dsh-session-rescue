@@ -349,12 +349,15 @@ export function retryProvidersBody(props: RetryTableProps): ReactNode {
       t("presetFaceUnavailable", { detail: state.error ?? "" }),
     );
   }
+  // 列宽：四列定宽，「暂存改动」吃剩余宽度（fixed 布局下未声明宽度的列平分剩余）。
+  // 一列都不给时 stickyFirst 会把 width:100% 压到最后一列（码表按钮），中段两列被挤成
+  // 每行一个字，表头竖排、表体高度也跟着翻倍。
   const columns = [
-    { key: "provider", label: t("retryColProvider"), strong: true },
-    { key: "preset", label: t("retryColPreset") },
+    { key: "provider", label: t("retryColProvider"), strong: true, width: 168 },
+    { key: "preset", label: t("retryColPreset"), width: 296 },
     { key: "staged", label: t("retryColStaged") },
-    { key: "state", label: t("retryColState") },
-    { key: "codes", label: t("retryColCodes") },
+    { key: "state", label: t("retryColState"), width: 64 },
+    { key: "codes", label: t("retryColCodes"), width: 92 },
   ];
   const rows = state.providers.map((row) => {
     // 原型链防护：pending 只认自有键（row.provider 来自 host 载荷）。

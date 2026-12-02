@@ -185,11 +185,14 @@ describe("完整救援旅程（真 AgentLoop × 多回合）", () => {
     const { ctx, server } = rig;
     const agent = await openAgent(ctx, "chain-journey");
     await send(agent, "flaky window task");
+
     // 第一轮失败 → 1s 注入 → 第二轮（链中段）再失败 → 链式例外跨过 5s 冷却再注入 → 第三轮成功。
     await expect(waitFor(() => rescueMessages(agent).length >= 2, within(30_000))).resolves.toBe(
       true,
     );
+
     await agent.whenIdle();
+
     expect(server.requests).toHaveLength(3);
     expect(agent.status).toBe("idle");
     expect(rescueMessages(agent)).toHaveLength(2);
@@ -203,11 +206,14 @@ describe("完整救援旅程（真 AgentLoop × 多回合）", () => {
     const transient = await openAgent(ctx, "e2e-transient");
     await send(exhausted, EXHAUSTED_TASK);
     await send(transient, TRANSIENT_TASK);
+
     // 瞬时失败侧：一次失败 → 一次注入 → 恢复（第三条剧本被 A 的救援轮消费）。
     await expect(waitFor(() => rescueMessages(transient).length > 0, within(15_000))).resolves.toBe(
       true,
     );
+
     await transient.whenIdle();
+
     // 配额侧：QUOTA 是永久失败，等过注入窗口也必须零注入。
     await expect(waitFor(() => rescueMessages(exhausted).length > 0, within(3000))).resolves.toBe(
       false,
@@ -215,9 +221,11 @@ describe("完整救援旅程（真 AgentLoop × 多回合）", () => {
     expect(exhausted.status).toBe("idle");
     expect(rescueMessages(exhausted)).toHaveLength(0);
     expect(rescueMessages(transient)).toHaveLength(1);
+
     // 归属核验：三条请求按体里的用户文本分属两会话，互不串台。第三条是本插件的
     // 救援注入——实测形状是「引用原任务文本 + 追加救援指令」，按包含判归属。
     const owners = server.requests.map((record) => lastUserText(record));
+
     expect(owners[0]).toBe(EXHAUSTED_TASK);
     expect(owners[1]).toBe(TRANSIENT_TASK);
     expect(owners[2]).toContain(TRANSIENT_TASK);
@@ -229,12 +237,15 @@ describe("完整救援旅程（真 AgentLoop × 多回合）", () => {
     const { ctx, server } = rig;
     const agent = await openAgent(ctx, "manual-retry");
     await send(agent, "first attempt");
+
     await expect(waitFor(() => rescueMessages(agent).length > 0, within(3000))).resolves.toBe(
       false,
     );
+
     // 手动第二发：插件对这条用户发起的轮次没有任何注入或拦截。
     await send(agent, "user retries manually");
     await agent.whenIdle();
+
     expect(server.requests).toHaveLength(2);
     expect(agent.status).toBe("idle");
     expect(rescueMessages(agent)).toHaveLength(0);

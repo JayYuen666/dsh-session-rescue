@@ -764,7 +764,9 @@ function RescueEditor(props: EditorProps): ReactNode {
       type: "button",
       className: SR_PRIMARY_BUTTON_CLASS,
       disabled: busy || draft.trim() === "",
-      onClick: () => void run(() => actions.sendSameSession(sessionId, draft)),
+      onClick: () => {
+        void run(() => actions.sendSameSession(sessionId, draft));
+      },
     },
     busy ? t("sending") : t("resendInSession"),
   );
@@ -781,7 +783,9 @@ function RescueEditor(props: EditorProps): ReactNode {
             type: "button",
             className: SR_BUTTON_CLASS,
             disabled: busy || draft.trim() === "",
-            onClick: () => void run(() => actions.forkAndSend(sessionId, target.forkAtSeq, draft)),
+            onClick: () => {
+              void run(() => actions.forkAndSend(sessionId, target.forkAtSeq, draft));
+            },
           },
           t("forkResend"),
         );
@@ -1375,7 +1379,9 @@ function RescueDockView(props: DockProps): ReactNode {
         busyStop,
         stopError,
         onDraft: setStopDraft,
-        onConfirm: () => void doStopReask(stopDraft),
+        onConfirm: () => {
+          void doStopReask(stopDraft);
+        },
         onCancel: () => {
           setStopError(null);
           setStopNotice(null);
@@ -1994,7 +2000,7 @@ function excludesDraftToArray(draft: string): string[] {
  *  这里的 try 永远看不到失败，被宿主拒绝的值也会报"已保存"。 */
 async function commitTouched(
   props: SettingsCardProps,
-  touched: Record<string, SettingsPathValue>,
+  touched: Partial<Record<string, SettingsPathValue>>,
   excludesDraft: string,
   value: Record<string, unknown>,
   revision: number | undefined,
@@ -2002,7 +2008,18 @@ async function commitTouched(
   const changed = new Set(diffTouched(touched, value));
   const ops: SettingsPathOp[] = Object.entries(touched)
     .filter(([field]) => changed.has(field))
-    .map(([field, next]) => ({ op: "set", path: [field], value: next }));
+    // 显式 `undefined` 的草稿位是 unset（shared 的 `CardDraft.clearField` 契约），
+    // 照抄成 `{op:"set", value: undefined}` 会被宿主 schema 判非法，整批写入被拒。
+    // 本卡片的输入控件都不写空值（NumberField 的 onChange 遇到 undefined 直接 return，
+    // 开关与文本写的是具体值），这一支当前 UI 路径进不去；v8 ignore 让契约分支不计入分母，
+    // 与 src/retry-table.ts 对闭集外档位名的处理同形。
+    .map(([field, next]): SettingsPathOp => {
+      /* v8 ignore next 3 -- 本卡 UI 不产生空草稿位；兜底只为让将来接 clearField 的字段按 unset 写 */
+      if (next === undefined) {
+        return { op: "unset", path: [field] };
+      }
+      return { op: "set", path: [field], value: next };
+    });
   if (excludesDraft !== excludesText(value)) {
     ops.push({ op: "set", path: ["providerExcludes"], value: excludesDraftToArray(excludesDraft) });
   }
@@ -2315,6 +2332,10 @@ function RescueSettingsForm(props: SettingsCardProps): ReactNode {
     }
     setBusy(true);
     setSaveError(null);
+    // 发起保存那一刻的越界集：写请求在途期间字段仍可编辑，这期间新上报的越界草稿
+    // 不能因为「保存成功」被 clear 连带抹掉。`clear(guard)` 按引用判「期间有没有人上报过」，
+    // 不一致就整次作废（集合与 resetToken 都不动），用户的新草稿与保存门禁一起保住。
+    const invalidAtSubmit = invalid.fields;
     let failure: string | null;
     try {
       failure = await commitTouched(props, touched, excludesDraft, value, props.revision());
@@ -2332,7 +2353,7 @@ function RescueSettingsForm(props: SettingsCardProps): ReactNode {
     // 宿主已受理整批写入 → 交回「没动过」态，草稿跟着快照走。
     setTouched({});
     setExcludesEdit(null);
-    invalid.clear();
+    invalid.clear({ guard: invalidAtSubmit });
     return true;
   };
 

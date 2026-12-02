@@ -4,6 +4,14 @@
 [语义化版本](https://semver.org/lang/zh-CN/)。这里的偏离是刻意的：版本标题不写发布日期，
 各版发布时间以 npm registry 为准（`npm view <包名> time` 取得到）。
 
+## 0.1.20
+
+shared 经 catalog 抬到 `^0.3.3`（两份 README 与第三方声明同步）；开发工具链 catalog 与 CI 同步到当期现量（oxfmt 0.81.0 / oxlint 1.96.0 / vite 8.4.1，pnpm 12.25.1）。
+
+- **`commitTouched` 显式 `undefined` 的草稿位改写成 `unset`，并把未触碰面收窄成 `Partial`。** shared 的 `CardDraft.clearField` 写的是显式 `undefined`（unset 语义），照抄成 `{ op: "set", path: [field], value: undefined }` 会被宿主 schema 判非法、整批写入被拒；现在这一支产出官方 `SettingsPathOpView` 的 `{ op: "unset", path: [field] }`。参数类型从 `Record<string, SettingsPathValue>` 收成 `Partial<Record<...>>`，与 `diffTouched` 的入参形状一致；本卡 UI 目前不产生空草稿位（NumberField 遇到 `undefined` 直接 return），该分支用 `/* v8 ignore next 3 */` 标明不可达并保留承接能力。
+- **保存成功后清空越界集改为带守卫。** 设置卡在写请求在途期间仍可编辑，`useInvalidFields().clear({ guard: invalidAtSubmit })` 按引用判「期间有没有人上报过」：有人报过就整次作废（集合与 `resetToken` 都不动），用户新敲的越界草稿与保存门禁一起保住；没人动过才照旧清空并把数字框重置回已提交值。
+- **样式令牌与重试表列宽。** 卡片与 dock 的自有样式改用 shared 的 `--dsu-line` / `--dsu-hover` / `--dsu-surface`，与 shared 卡片同源；重试表给 provider / preset / state / codes 四列定宽，「暂存改动」吃剩余宽度，`stickyFirst` 不再把整表宽度压到最后一列（此前中段两列被挤成每行一个字、表头竖排）。
+
 ## 0.1.19
 
 shared 经 catalog 抬到 `^0.3.1`：运行期入口收敛为 `./tool` / `./client`，本仓导入全部迁移，host 构建经 `toolImportTransform` 拆分 `/tool`；client 仍按 `dsh.client.external` 外置 `/client`。设置卡的草稿与越界字段状态改由 shared 的 `useCardDraft` 统一提供，`src/card-invalid.ts` 只保留保存条的摆放，原先对 `useInvalidFields` 的直接再导出删除；Remote 读取器接入 `parseOrThrow` / `remoteMounterOf`。devDependencies 补 `dsh-fs-patch`、`dsh-output-retention` 与 `@rolldown/plugin-transform-imports`（peer 同步）。恢复策略、重发/续写行为与设置项不变；另按 alpha.3 对齐官方默认码表（补 `INVALID_TOOL_ARGUMENTS`），并让 provider 重试档位读写覆盖 provider row 的根 `retryPolicy`。

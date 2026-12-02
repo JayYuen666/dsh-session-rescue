@@ -342,6 +342,7 @@ describe("加载 session-rescue host（真实 Loader 组合：源码副本 + 发
   });
 
   let live: TestCtx | undefined;
+
   afterEach(async () => {
     try {
       await live?.fiber?.dispose();
@@ -371,10 +372,12 @@ describe("加载 session-rescue host（真实 Loader 组合：源码副本 + 发
       // 所以这里点名断言：恰好一次、presentation 是 { auto: false }、owner 是本条目 fiber。
       expect(inst.configureCalls).toHaveLength(1);
       expect(inst.configureCalls[0]?.presentation).toStrictEqual({ auto: false });
+
       // owner 比 fiber.uid，不比 fiber 对象本身：cordis 交出的 ctx/fiber 是代理，
       // 不同调用点拿到的对象标识并不保证相同（直接 toBe 必然不等，失败信息还会踩上
       // 代理属性读取的 pretty-format 坑）。uid 才是宿主自己的身份键。
       const rescueFiberUid = rescueEntryOf(inst)?.fiber?.uid;
+
       expect(rescueFiberUid, "比对基准：条目 fiber 必须有 uid").toBeDefined();
       expect(
         inst.configureCalls[0]?.ownerUid,
@@ -383,6 +386,7 @@ describe("加载 session-rescue host（真实 Loader 组合：源码副本 + 发
 
       // 事件驱动：瞬时失败 → 定时器武装 → 触发 → followup 发出
       await emitRateLimitError(inst, 1);
+
       expect(inst.timers).toHaveLength(1);
       // 10_000 既不是本用例写的、也不是替身写的：0.1.7 交进 apply 的是 cordis 按条目
       // `Config` 解析出的 volatile 引用，本用例 config 传空 → 这一读到的就是 schema 的
@@ -391,6 +395,7 @@ describe("加载 session-rescue host（真实 Loader 组合：源码副本 + 发
       expect(inst.timers[0]?.ms).toBe(10_000);
 
       await inst.tick();
+
       expect(inst.agent.calls).toHaveLength(1);
       expect((inst.agent.calls[0] as { role?: string }).role).toBe("user");
 
@@ -406,6 +411,7 @@ describe("加载 session-rescue host（真实 Loader 组合：源码副本 + 发
         error: { failure: { code: "CONTEXT_WINDOW_EXCEEDED", message: "too long" } },
       });
       await flush();
+
       expect(inst.timers).toHaveLength(before);
     },
   );
@@ -426,8 +432,11 @@ describe("加载 session-rescue host（真实 Loader 组合：源码副本 + 发
 
       // 事件驱动链在产物形态下等价：瞬时失败 → 定时器武装 → 触发 → followup 发出
       await emitRateLimitError(inst, 1);
+
       expect(inst.timers).toHaveLength(1);
+
       await inst.tick();
+
       expect(inst.agent.calls).toHaveLength(1);
       expect((inst.agent.calls[0] as { role?: string }).role).toBe("user");
     },
@@ -459,14 +468,18 @@ describe("加载 session-rescue host（真实 Loader 组合：源码副本 + 发
     );
     inst.ctx.emit(AGENT_STATUS_EVENT, { agent: inst.agent, status: "idle" });
     await flush();
+
     expect(inst.timers).toHaveLength(1);
     // unfinishedDelayMs
     expect(inst.timers[0]?.ms).toBe(5000);
 
     await inst.tick();
+
     expect(inst.agent.calls).toHaveLength(1);
+
     const firstCall = inst.agent.calls[0] as { content?: { text?: string }[] } | undefined;
     const text = String(firstCall?.content?.[0]?.text);
+
     // 必须发的是"清单未闭合"这一种文案，而不是被当成瞬时失败续跑文案
     expect(text).toContain("任务清单");
     expect(text).not.toContain("瞬时失败");
@@ -504,11 +517,13 @@ describe("加载 session-rescue host（真实 Loader 组合：源码副本 + 发
       await inst.tick();
       pastCooldown();
     }
+
     expect(inst.timers).toHaveLength(3);
 
     // 第 4 次：配额已满 → 不再武装（修复前这就是永久静默到重启）
     resetEvsTo(inst, 4, "error");
     await emitRateLimitError(inst, 4);
+
     expect(inst.timers).toHaveLength(3);
 
     // 一次 completed 回合 → 配额恢复 → 第 6 轮失败可再续跑
@@ -517,6 +532,7 @@ describe("加载 session-rescue host（真实 Loader 组合：源码副本 + 发
     await flush();
     resetEvsTo(inst, 6, "error");
     await emitRateLimitError(inst, 6);
+
     expect(inst.timers).toHaveLength(4);
   });
 
@@ -543,6 +559,7 @@ describe("加载 session-rescue host（真实 Loader 组合：源码副本 + 发
 
       inst.agent.session.evs.push(turnEnd(1, "error"));
       await emitRateLimitError(inst, 1);
+
       expect(reports).toHaveLength(1);
       expect(reports[0]?.["category"]).toBe("transient-failure");
       expect(passes).toHaveLength(0);
@@ -550,6 +567,7 @@ describe("加载 session-rescue host（真实 Loader 组合：源码副本 + 发
       resetEvsTo(inst, 2, "completed");
       inst.ctx.emit(AGENT_STATUS_EVENT, { agent: inst.agent, status: "idle" });
       await flush();
+
       expect(passes).toHaveLength(1);
       expect(passes[0]?.["category"]).toBe("transient-failure");
       // 先验两侧都不是 undefined：宿主漏给 signature 时 undefined === undefined 会让
@@ -589,6 +607,7 @@ describe("加载 session-rescue host（真实 Loader 组合：源码副本 + 发
     );
     inst.ctx.emit(AGENT_STATUS_EVENT, { agent: inst.agent, status: "idle" });
     await flush();
+
     expect(inst.timers).toHaveLength(0);
   });
 });

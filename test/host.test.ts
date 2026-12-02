@@ -621,6 +621,7 @@ describe("settings 隐式注册（0.1.7：命名空间 = profile 条目 id）", 
 
 describe("agent/error 闸门", () => {
   let ctx: MockCtx;
+
   beforeEach(() => {
     ctx = createMockCtx();
     applyPlugin(ctx);
@@ -741,6 +742,7 @@ describe("agent/error 闸门", () => {
 
 describe("调度与触发", () => {
   let ctx: MockCtx;
+
   beforeEach(() => {
     ctx = createMockCtx();
     applyPlugin(ctx);
@@ -885,6 +887,7 @@ describe("调度与触发", () => {
 
 describe("链式例外（rescue 开出的回合再失败）", () => {
   let ctx: MockCtx;
+
   beforeEach(() => {
     ctx = createMockCtx();
     applyPlugin(ctx);
@@ -1041,6 +1044,7 @@ describe("链式例外（rescue 开出的回合再失败）", () => {
 
 describe("配额耗尽的 blocked 位（/state 升级提示源）", () => {
   let ctx: MockCtx;
+
   beforeEach(() => {
     ctx = createMockCtx();
     applyPlugin(ctx);
@@ -1077,6 +1081,7 @@ describe("配额耗尽的 blocked 位（/state 升级提示源）", () => {
 
 describe("触发前校验否决", () => {
   let ctx: MockCtx;
+
   beforeEach(() => {
     ctx = createMockCtx();
     applyPlugin(ctx);
@@ -1140,6 +1145,7 @@ describe("触发前校验否决", () => {
 
 describe("remote 读取接口的业务结果", () => {
   let ctx: MockCtx;
+
   beforeEach(() => {
     ctx = createMockCtx();
     applyPlugin(ctx);
@@ -1353,6 +1359,7 @@ describe("挂起快照生命周期（可见/可取消/开关闸门/上限，审�
 
 describe("completed 回合：todo 未闭合自动补跑（unfinished）", () => {
   let ctx: MockCtx;
+
   beforeEach(() => {
     ctx = createMockCtx();
     ctx.scope.set({ unfinishedDelayMs: 5000, unfinishedCooldownMs: 60_000, maxUnfinished: 2 });
@@ -1616,6 +1623,7 @@ describe("completed 回合：todo 未闭合自动补跑（unfinished）", () => 
 
 describe("completed 回合重置失败配额（A：长跑会话不得用完即哑）", () => {
   let ctx: MockCtx;
+
   beforeEach(() => {
     ctx = createMockCtx();
     applyPlugin(ctx);
@@ -1672,6 +1680,7 @@ describe("模型线路来源：排期、归因与 pass 各用各的来源", () =
   let ctx: MockCtx;
   const lessons: Record<string, unknown>[] = [];
   const passes: Record<string, unknown>[] = [];
+
   beforeEach(() => {
     ctx = createMockCtx();
     lessons.length = 0;
@@ -1787,6 +1796,7 @@ describe("模型线路来源：排期、归因与 pass 各用各的来源", () =
 
 describe("max-tokens 自动继续（agent/status→idle 检测）", () => {
   let ctx: MockCtx;
+
   beforeEach(() => {
     ctx = createMockCtx();
     applyPlugin(ctx);
@@ -1868,6 +1878,7 @@ const quotaEvt = (agentId: string): Record<string, unknown> => ({
 
 describe("agent/request-error 请求级 429 重试", () => {
   let ctx: MockCtx;
+
   beforeEach(() => {
     ctx = createMockCtx();
     applyPlugin(ctx);
@@ -2305,6 +2316,7 @@ describe("agent/request-error 请求级 429 重试", () => {
 // ── 429 重试策略配置通道（llm-pi-ai retryPolicy 读取接口）─────────────────────
 describe("retry-providers / retry-policy 读取接口 - 官方 llm-retry 策略读写", () => {
   let ctx: MockCtx;
+
   beforeEach(() => {
     ctx = createMockCtx();
     applyPlugin(ctx);
@@ -2467,6 +2479,7 @@ describe("retry-providers / retry-policy 读取接口 - 官方 llm-retry 策略�
     assert.equal(providers[0].hasQuota, false, "缺码表 → 无 QUOTA");
   });
 });
+
 // ── 行级 config（0.1.7：cordis 按导出 Config schema 校验行 config、填 .default() 后
 //    把 volatile 引用交进 apply；旧的「合进 base 再交给 settings.register」那一步没了）──
 async function firstTimerAfterTransient(ctx: MockCtx): Promise<TimerEntry | undefined> {
@@ -3214,6 +3227,7 @@ function capacityWarnCount(): number {
 describe("调度器容量饱和的可观测性（capacity skip 升级 warn）", () => {
   let ctx: MockCtx;
   const MAX_SESSIONS = 200;
+
   beforeEach(() => {
     ctx = createMockCtx();
     applyPlugin(ctx);
@@ -3295,6 +3309,7 @@ function openTodoAgent(id: string, extra: unknown[] = []): MockAgent {
 
 describe("steer 续跑（agent/turn-stopping，默认关）", () => {
   let ctx: MockCtx;
+
   beforeEach(() => {
     ctx = createMockCtx();
     applyPlugin(ctx);

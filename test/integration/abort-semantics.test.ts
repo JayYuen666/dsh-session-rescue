@@ -270,11 +270,13 @@ describe("真宿主下的用户中止：不 emit agent/error，也不消耗续�
     send(agent, "now fail transiently");
     await waitFor(() => rescueMessages(agent) >= 1, within(20_000), "救援注入到达");
     await agent.whenIdle();
+
     expect(rescueMessages(agent)).toBe(1);
   }, 60_000);
 
   it("先入队再 cancel ⇒ 重问停在 inbox，没有驱动再唤醒它", async () => {
     const { agent, server } = await stopWithQueuedReask("queue-then-cancel");
+
     // 这正是客户端旧顺序的实测形状：停止收敛后模型只请求过一次。
     expect(server.requests).toHaveLength(1);
     expect(
@@ -287,6 +289,7 @@ describe("真宿主下的用户中止：不 emit agent/error，也不消耗续�
 
   it("cancel 后再入队 ⇒ 唤醒在 abort 收敛后重放，重问真的发出", async () => {
     const { agent, server } = await stopWithQueuedReask("cancel-then-queue");
+
     expect(server.requests.length).toBeGreaterThanOrEqual(2);
     expect(agent.inbox.nextTurn).toHaveLength(0);
   }, 60_000);
@@ -310,9 +313,12 @@ describe("真宿主下的用户中止：不 emit agent/error，也不消耗续�
     );
     await waitFor(() => server.requests.length >= 2, within(15_000), "重问请求到达");
     await agent.whenIdle();
+
     expect(server.requests).toHaveLength(2);
+
     const texts = userTexts(server.requests[1]!);
     const reaskAt = texts.indexOf("reask");
+
     expect(reaskAt).toBeGreaterThanOrEqual(0);
     expect(texts.indexOf(OLD_QUEUED)).toBeGreaterThan(reaskAt);
   }, 60_000);
@@ -325,17 +331,22 @@ describe("真宿主下的用户中止：不 emit agent/error，也不消耗续�
     await waitFor(() => server.requests.length > 0, within(15_000), "模型请求到达");
     send(agent, OLD_QUEUED);
     let seq = 0;
+
     expect(
       performHostReask(agent, "reask", () => {
         seq += 1;
         return brandString<MessageId>(`host-reask-${String(seq)}`);
       }),
     ).toStrictEqual({ ok: true });
+
     await waitFor(() => server.requests.length >= 3, within(15_000), "重问与旧排队回合各自到达");
     await agent.whenIdle();
+
     // prepend 让重问独占下一轮；旧的 next-turn 仍按自己的回合排在其后。
     expect(server.requests).toHaveLength(3);
+
     const reaskTurn = userTexts(server.requests[1]!);
+
     expect(reaskTurn).toContain("reask");
     expect(reaskTurn).not.toContain(OLD_QUEUED);
     expect(userTexts(server.requests[2]!)).toContain(OLD_QUEUED);

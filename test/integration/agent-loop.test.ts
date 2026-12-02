@@ -262,13 +262,16 @@ describe("真 AgentLoop 下的自动续跑", () => {
     rig = await boot(["rate_limit", "success"], { config: { requestRetryMax: 0 } });
     const { agent, server } = rig;
     await send(agent, "first task");
+
     // 回合失败后插件armed 定时器（本处取 schema 下限 1000ms）；等它 fire 并跑完第二轮。
     // 锚点必须含「第二轮已发出」：救援消息在 followup 发送时就写到磁盘，而第二轮请求是
     // 异步的——只等消息写到磁盘就 whenIdle，慢机上会在 agent 尚未起跑时提前 resolve。
     await expect(
       waitFor(() => rescueMessages(agent).length > 0 && server.requests.length >= 2, within(6000)),
     ).resolves.toBe(true);
+
     await agent.whenIdle();
+
     expect(rig.server.requests).toHaveLength(2);
     expect(agent.status).toBe("idle");
     // 官方适配器交交回的限流载荷（单测里的形状以此为证）：provider 给 Retry-After 时
@@ -287,8 +290,11 @@ describe("真 AgentLoop 下的自动续跑", () => {
     rig = await boot(["max_tokens", "success"]);
     const { agent } = rig;
     await send(agent, "write a long essay");
+
     await expect(waitFor(() => rescueMessages(agent).length > 0, within(6000))).resolves.toBe(true);
+
     await agent.whenIdle();
+
     // 截断**不是** agent/error：终态是 turn/end 的 max-tokens reason，
     // 续写因此由 agent/status→idle 那侧发起（本用例证明这条链在真宿主上是通的）。
     expect(rig.failures).toHaveLength(0);
@@ -298,6 +304,7 @@ describe("真 AgentLoop 下的自动续跑", () => {
     rig = await boot(["quota_exceeded", "success"]);
     const { agent } = rig;
     await send(agent, "budget-burning task");
+
     // 真宿主交出来的失败：code 由适配器归一（llm-deepseek/src/transport.ts 的
     // `isQuotaExceededError(detail) || status === 402`），单测里那几枚
     // `code:"insufficient_quota"` 的字面量并不是宿主真实交回的形。
@@ -306,11 +313,13 @@ describe("真 AgentLoop 下的自动续跑", () => {
     expect(rig.failures[0]?.failure.code).toBe("QUOTA");
     expect(rig.failures[0]?.failure.status).toBe(429);
     expect(rig.failures[0]?.failure.message).toBe("mock insufficient quota");
+
     // 判据：QUOTA 是官方码表里「额度到了」的机器码，重试不可能变好；429 只是它的
     // HTTP 外衣（provider 用同一个状态码表达余额耗尽与分钟限速），所以必须由 code 路由。
     // 插件对 QUOTA 的拒绝是「不武装定时器」，没有任何事件可等——否定判据只能按窗
     // 锚定：失败时刻 + 延迟窗（1000ms）+ 余量之后仍无救援，才不是「还没轮到」。
     const failedAt = Date.now();
+
     await expect(waitFor(() => Date.now() - failedAt > 1500, within(10_000))).resolves.toBe(true);
     expect(rescueMessages(agent)).toHaveLength(0);
     expect(rig.server.requests).toHaveLength(1);
@@ -328,9 +337,12 @@ describe("真 AgentLoop 下的自动续跑", () => {
     const observed: { policy: unknown }[] = [];
     probeRequestError(rig.ctx, observed);
     await send(agent, "single shot task");
+
     // 锚点含「第二轮已发出」：请求级重试与回合级续跑都会追加请求，等条件成立再收口。
     await expect(waitFor(() => server.requests.length >= 2, within(6000))).resolves.toBe(true);
+
     await agent.whenIdle();
+
     expect(observed).toHaveLength(1);
     expect(observed[0]?.policy).toBeTypeOf("object");
     expect(server.requests).toHaveLength(2);
@@ -350,12 +362,17 @@ describe("真 AgentLoop 下的自动续跑", () => {
     const { agent } = rig;
     await send(agent, "quota zero task");
     await agent.whenIdle();
+
     expect(rig.failures).toHaveLength(1);
+
     const remote = rig.ctx.get("sessionRescue") as
       | { state: () => { sessions: Record<string, Record<string, unknown>> } }
       | undefined;
+
     expect(remote).toBeDefined();
+
     const row = remote?.state().sessions[agent.session.id];
+
     expect(row?.["blocked"]).toMatchObject({ kind: "resume", turn: 1 });
   }, 60_000);
 });

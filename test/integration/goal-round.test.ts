@@ -205,6 +205,7 @@ describe("真 goal + 真 round driver 下的接管", () => {
       objective: "把报告写完并核对一遍数据",
       maxGoalRounds: MAX_GOAL_ROUNDS,
     });
+
     // 官方语义的起点：create 即 armed，driver 会自己开第一轮。
     expect(created.activation).toBe("armed");
     expect(created.phase).toBe("active");
@@ -221,6 +222,7 @@ describe("真 goal + 真 round driver 下的接管", () => {
     // 接管判据的两位都取到官方真实值：phase 仍是 active（durable 生命周期没变），
     // 只有进程本地的 activation 翻了——这正是「driver 放弃自动续跑」的唯一可观测量。
     const view = ctx.goals.get(agent);
+
     expect(view?.phase).toBe("active");
     expect(view?.activation).toBe("disarmed");
 
@@ -228,7 +230,9 @@ describe("真 goal + 真 round driver 下的接管", () => {
     await expect(waitFor(() => kindCount(agent, RESCUE_KIND) > 0, within(30_000))).resolves.toBe(
       true,
     );
+
     await agent.whenIdle();
+
     expect(kindCount(agent, RESCUE_KIND)).toBe(1);
     expect(kindCount(agent, GOAL_KIND)).toBe(1);
     // driver 没有第二十一手：它 disarm 之后就不再开轮（轮次计数停在 1）。
@@ -251,6 +255,7 @@ describe("真 goal + 真 round driver 下的接管", () => {
       objective: "把报告写完并核对一遍数据",
       maxGoalRounds: MAX_GOAL_ROUNDS,
     });
+
     await expect(waitFor(() => failedTurns.length > 0, within(30_000))).resolves.toBe(true);
     await expect(
       waitFor(() => ctx.goals.get(agent)?.activation === "disarmed", within(30_000)),
@@ -258,6 +263,7 @@ describe("真 goal + 真 round driver 下的接管", () => {
 
     // 本包的判读在触发侧（delay 之后）：窗口里人手动 resume ⇒ activation 回到 armed。
     const resumed = ctx.goals.resume(agent, { id: created.id, revision: created.revision });
+
     expect(resumed.activation).toBe("armed");
 
     // 不注入必须是真的没注入，而不是还没轮到：以「插件延迟窗（1000ms）已过且
@@ -266,6 +272,7 @@ describe("真 goal + 真 round driver 下的接管", () => {
     // 不等 whenIdle——driver 会一轮接一轮跑到 mock 脚本用尽，那之后的 disarm 与
     // 本条判据无关（本条只问：driver 还在续跑的这一段里，本包有没有插话）。
     const resumedAt = Date.now();
+
     await expect(
       waitFor(
         () => Date.now() - resumedAt > 1500 && kindCount(agent, GOAL_KIND) >= 2,

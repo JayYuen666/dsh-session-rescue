@@ -14,7 +14,7 @@ permissions:
 # 与 ci.yml 同一枚取值：门禁 certify 的那棵树与发布装的树要由同一个 pnpm 解出。GitHub Actions 没有
 # 跨文件的 env，抬版本时与 ci.yml 那份一起动。
 env:
-  PNPM_VERSION: 12.11.2
+  PNPM_VERSION: 12.25.1
 jobs:
   # 守卫要排在最前面：它原来坐在 publish job 的第一步，而 publish needs: check——从功能分支或
   # tag 派发时，install、三次构建与三套测试（job 上限 45 分钟）已经在那个 ref 上跑完了，
@@ -69,7 +69,7 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: ${{ env.PNPM_VERSION }}
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24.22.3
           cache: pnpm
@@ -120,7 +120,7 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: ${{ env.PNPM_VERSION }}
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24.22.3
           cache: pnpm

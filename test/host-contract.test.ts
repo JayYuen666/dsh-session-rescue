@@ -659,6 +659,7 @@ describe("宿主服务缺失降级", () => {
 
 describe("载荷边界（防御式）", () => {
   let ctx: MockCtx;
+
   beforeEach(() => {
     ctx = createCtx();
     applyPlugin(ctx);
@@ -1120,6 +1121,7 @@ describe("链式配置边界", () => {
 
 describe("remote 写入的业务结果", () => {
   let ctx: MockCtx;
+
   beforeEach(() => {
     ctx = createCtx();
     applyPlugin(ctx);

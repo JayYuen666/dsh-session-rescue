@@ -329,7 +329,9 @@ describe("发布形态", () => {
   it("files 覆盖全部入口目标（换个发布器也不会发出悬空入口）", async () => {
     const { manifest, shipped } = await readSurface();
     const targets = entryFiles(manifest);
+
     expect(targets.length, "入口面不该是空的").toBeGreaterThan(0);
+
     for (const target of targets) {
       expect(
         shipped.has(asRelative(target.file)),
@@ -361,7 +363,9 @@ describe("发布形态", () => {
     const docs = readdirSync(pkgDir)
       .filter((name) => name.endsWith(".md") && name !== "SECURITY.md")
       .toSorted();
+
     expect(docs.length, "包根至少该有一份 .md").toBeGreaterThan(0);
+
     for (const doc of docs) {
       expect(shipped.has(doc), `${doc} 不在发布面：写进 files，或确认它本就不该随包发`).toBe(true);
     }
@@ -387,6 +391,7 @@ describe("宿主依赖的版本形状（升级防线）", () => {
     const leaked = Object.keys(manifest.dependencies ?? {}).filter((name) =>
       name.startsWith("@deepseek-ai/"),
     );
+
     expect(leaked, "这些宿主包会随本包装进 profile，物化出第二份实例").toStrictEqual([]);
   });
 
@@ -406,6 +411,7 @@ describe("宿主依赖的版本形状（升级防线）", () => {
       ([name, range]) =>
         name.startsWith(DSH_PREFIX) && !/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/u.test(range),
     );
+
     expect(ranged, "这些 dsh-* 开发依赖没有精确钉住版本").toStrictEqual([]);
   });
 
@@ -417,9 +423,12 @@ describe("宿主依赖的版本形状（升级防线）", () => {
     const dshDev = Object.entries(manifest.devDependencies ?? {}).filter(([name]) =>
       name.startsWith(DSH_PREFIX),
     );
+
     expect(dshDev.length, "至少要钉住一枚 dsh-* 开发依赖，否则这条是空转").toBeGreaterThan(0);
+
     const baseline = dshDev[0]?.[1];
     const drifted = dshDev.filter(([, range]) => range !== baseline);
+
     expect(drifted, `这些 dsh-* 与 ${baseline} 不同版本`).toStrictEqual([]);
   });
 
@@ -429,10 +438,13 @@ describe("宿主依赖的版本形状（升级防线）", () => {
     // plugin-compatibility 里 engines.dsh 存在即独判），所以这一位是发布元数据的含义问题。
     const { manifest } = await readSurface();
     const bare = manifest.peerDependencies?.["@deepseek-ai/dsh"] ?? "";
+
     expect(bare, "裸 dsh 的 peer 缺失：支持窗口就失去基准了").toMatch(/^\^/u);
+
     const offPolicy = Object.entries(manifest.peerDependencies ?? {}).filter(
       ([name, range]) => name.startsWith(DSH_PREFIX) && range !== bare,
     );
+
     expect(offPolicy, "这些 dsh-* peer 与裸 dsh 不是同一条范围").toStrictEqual([]);
   });
 });
@@ -440,6 +452,7 @@ describe("宿主依赖的版本形状（升级防线）", () => {
 describe("registry 与宿主发现机制", () => {
   it("包名、可见性与许可三者齐备（scope 写错就是发不出去或发到错的位置）", async () => {
     const { manifest } = await readSurface();
+
     expect(manifest.name, "缺 name 或写错了作用域").toBe(PKG_NAME);
     expect(REPO_SLUG.split("/")[1], "仓库名与发布名不同名：改名要同时改这两处").toBe(
       PKG_NAME.split("/")[1],
@@ -451,13 +464,19 @@ describe("registry 与宿主发现机制", () => {
   it("keywords 全小写、去重且带上宿主生态名（检索面拼错只会沉默地少人找到）", async () => {
     const { manifest } = await readSurface();
     const keywords = manifest.keywords ?? [];
+
     expect(keywords.length, "keywords 不能为空：registry 检索只认它和 description").toBeGreaterThan(
       0,
     );
+
     const malformed = keywords.filter((word) => word !== word.toLowerCase() || word.trim() === "");
+
     expect(malformed, "这些 keyword 不是小写或含空白").toStrictEqual([]);
+
     const duplicated = keywords.filter((word, index) => keywords.indexOf(word) !== index);
+
     expect(duplicated, "keywords 有重复项").toStrictEqual([]);
+
     for (const required of ["dsh", "plugin"]) {
       expect(keywords, `keywords 少了 ${required}`).toContain(required);
     }
@@ -465,7 +484,9 @@ describe("registry 与宿主发现机制", () => {
 
   it("homepage / bugs / repository 指向同一个仓（三条各写一处迟早漂）", async () => {
     const { manifest } = await readSurface();
+
     expect(manifest.repository?.type, "repository.type 该是 git").toBe("git");
+
     // 三条 URL 分属两种形状（bugs 是个对象），先摊平成 [标签, 值] 再统一断言：写三遍
     // 「取出来看它含不含仓库归属」的话，改一处漏两处，就只剩一条门在管这件事。
     const urls: readonly (readonly [string, string | undefined])[] = [
@@ -487,6 +508,7 @@ describe("registry 与宿主发现机制", () => {
     // 宿主却会当场拒装。
     const { manifest } = await readSurface();
     const peer = manifest.peerDependencies?.["@deepseek-ai/dsh"];
+
     expect(peer, "peer 缺失：宿主版本失去基准").toBeDefined();
     expect(manifest.engines?.["node"], "缺 engines.node").toBeDefined();
     expect(manifest.engines?.["dsh"], "engines.dsh 必须与 peer 同范围，不能各说各话").toBe(peer);
@@ -496,12 +518,17 @@ describe("registry 与宿主发现机制", () => {
     // 宿主靠这一段认出条目（`bundle.patch` 的 insert 条目）与客户端半（`client.platform`）。
     // 少一项不会报错，只会装上去什么都没有——本包一半功能（设置卡/续跑台）在客户端半里。
     const { manifest, shipped } = await readSurface();
+
     expect(manifest.dsh?.manifestVersion, "缺 dsh.manifestVersion").toBe(1);
     expect(manifest.dsh?.client?.platform, '缺 dsh.client.platform（应为 "web"）').toBe("web");
     expect(manifest.dsh?.client?.immediately, "缺 dsh.client.immediately").toBe(true);
+
     const patch = manifest.dsh?.bundle?.patch;
+
     expect(patch, "缺 dsh.bundle.patch").toBeDefined();
+
     const relative = asRelative(patch ?? "");
+
     expect(existsSync(path.join(pkgDir, relative)), `dsh.bundle.patch 指向的 ${patch} 不存在`).toBe(
       true,
     );
@@ -524,9 +551,11 @@ describe("registry 与宿主发现机制", () => {
       const shape = shapeOf(entry);
       return shape.kind === "unknown" ? [shape.entry] : [];
     });
+
     expect(unreadable, "这些 files 写法在本门禁的语法之外（`!` 取反或 `?`/`[]`）").toStrictEqual(
       [],
     );
+
     const globs = (manifest.files ?? [])
       .map((entry) => shapeOf(entry))
       .filter((shape) => shape.kind === "glob");
@@ -538,6 +567,7 @@ describe("registry 与宿主发现机制", () => {
         escaped.push({ entry: "(glob 展开)", file });
       }
     }
+
     expect(escaped, "这些 files 条目（或其展开）会把源码面发出去").toStrictEqual([]);
   });
 });
@@ -546,7 +576,9 @@ describe("注释与文档没有内部指涉", () => {
   it("源码与文档的注释里没有日期", async () => {
     const collected = await collectSources(pkgDir, "");
     const sources = collected.toSorted();
+
     expect(sources.length, "至少要扫到源码文件").toBeGreaterThan(0);
+
     const texts = await Promise.all(
       sources.map(async (file) => ({
         file,
@@ -611,6 +643,7 @@ describe("文档与版本同源", () => {
       .split("\n")
       .filter((line) => line.startsWith("## "))
       .map((line) => line.slice(3).trim());
+
     expect(headings.length, "CHANGELOG 没有任何版本条目").toBeGreaterThan(0);
     expect(headings[0], "CHANGELOG 顶部版本落后于 package.json").toBe(manifest.version);
   });
@@ -641,7 +674,9 @@ describe("文档与版本同源", () => {
     const docs = await readDocs();
     for (const { file, text } of docs) {
       const badges = text.split("\n").filter((line) => line.includes("img.shields.io/badge/dsh-"));
+
       expect(badges).toHaveLength(1);
+
       const [badge] = badges;
       if (badge === undefined) {
         throw new Error(`${file} 里 dsh 徽章应恰好一枚`);
@@ -654,6 +689,7 @@ describe("文档与版本同源", () => {
       if (encoded === undefined) {
         throw new Error(`${file} 的 dsh 徽章 URL 里没有版本编码段`);
       }
+
       expect(decodeBadgeVersion(encoded), `${file} 的 dsh 徽章与窗口第一条不一致`).toBe(first);
     }
   });

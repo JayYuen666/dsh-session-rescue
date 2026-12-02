@@ -483,6 +483,7 @@ function buttonContaining(el: HTMLElement, text: string): HTMLButtonElement | nu
 
 describe("rescueState 轮询契约", () => {
   beforeEach(resetDomEnv);
+
   afterEach(teardownDomEnv);
 
   it("refresh 成功：内容变化才替换 data 引用（快照稳定化）", async () => {
@@ -752,6 +753,7 @@ describe("rescueState 轮询契约", () => {
 
 describe("postCancel / postToggle 失败降级", () => {
   beforeEach(resetDomEnv);
+
   afterEach(teardownDomEnv);
 
   it("fetch 抛错 → {ok:false}（不向上抛）", async () => {
@@ -772,6 +774,7 @@ describe("postCancel / postToggle 失败降级", () => {
 
 describe("notifyHostConnected 守卫", () => {
   beforeEach(resetDomEnv);
+
   afterEach(teardownDomEnv);
 
   it("ctx.on 缺失 → 静默不炸", () => {
@@ -779,6 +782,7 @@ describe("notifyHostConnected 守卫", () => {
     expect(() => {
       notifyHostConnected({} as never);
     }).not.toThrow();
+
     assert.equal(fetchCalls.length, 0, "ctx.on 缺失时不得发出任何 fetch");
   });
 
@@ -1086,6 +1090,7 @@ function applyWithCtx(translator: Translate = tZh): MockClientCtx {
 
 describe("apply 装配（幂等守卫 / slot 注册 / 不写 document.head）", () => {
   beforeEach(resetDomEnv);
+
   afterEach(teardownDomEnv);
 
   it("注册 dock、turnTail、toast、settings 与会话侧栏五个 slot；重复 apply 幂等", () => {
@@ -1186,6 +1191,7 @@ function actionsOf(): {
 
 describe("createActions 业务动作（经 apply 注入的 actions）", () => {
   beforeEach(resetDomEnv);
+
   afterEach(teardownDomEnv);
 
   it("binding 缺失 → 各动作返回 session-unavailable（不炸）", async () => {
@@ -1931,6 +1937,7 @@ async function mountTurnTail(
 
 describe("RescueDockView 渲染决策", () => {
   beforeEach(resetDomEnv);
+
   afterEach(teardownDomEnv);
 
   it("宿主不带 slots 契约（useProjection 整个缺席）→ dock 照常渲染不抛错", async () => {
@@ -2326,6 +2333,7 @@ describe("RescueDockView 渲染决策", () => {
 
 describe("turnTail 条目渲染决策（回合级动作）", () => {
   beforeEach(resetDomEnv);
+
   afterEach(teardownDomEnv);
 
   it("turn-error 回合：可编辑 + 可重试；宿主重试在途时重试按钮隐藏", async () => {
@@ -2584,6 +2592,7 @@ describe("turnTail 条目渲染决策（回合级动作）", () => {
 
 describe("shell.overlay 上的耗尽提示宿主", () => {
   beforeEach(resetDomEnv);
+
   afterEach(teardownDomEnv);
 
   it("到时自动清理（TOAST_HOLD_MS）；未知 seq 的 dismiss 是无操作", async () => {
@@ -2773,6 +2782,7 @@ async function mountSettingsCard(
 
 describe("RescueSettingsCard 设置卡", () => {
   beforeEach(resetDomEnv);
+
   afterEach(teardownDomEnv);
 
   it("summary 视图：渲染一行摘要，不渲染表单", async () => {
@@ -3091,6 +3101,7 @@ async function mountCodesCard(policyRoute: FetchRoute): Promise<{ container: HTM
 
 describe("RetryPolicySection 重试策略区块", () => {
   beforeEach(resetDomEnv);
+
   afterEach(teardownDomEnv);
 
   it("加载 → providers 行（档位推断）→ 改档位 → 保存写到磁盘 POST", async () => {
@@ -3591,6 +3602,7 @@ describe("RetryPolicySection 重试策略区块", () => {
 
 describe("rescueState：/state 坏形状逐字段降级（wire 是唯一的外部输入框状态）", () => {
   beforeEach(resetDomEnv);
+
   afterEach(teardownDomEnv);
 
   it("pending 非对象/字段类型不符 → null；count·lastFireAt 非数字 → 0；非对象会话条目丢弃", async () => {
@@ -3808,6 +3820,7 @@ function sessionStub(
 
 describe("createActions 成功支与残余失败支", () => {
   beforeEach(resetDomEnv);
+
   afterEach(teardownDomEnv);
 
   it("sendSameSession / stopAndReask 成功 → {ok:true}（不走 failResult）", async () => {
@@ -3897,6 +3910,7 @@ async function pressKey(
 
 describe("RescueEditor 发送 / fork / 键盘路径", () => {
   beforeEach(resetDomEnv);
+
   afterEach(teardownDomEnv);
 
   it("发送中禁重入；失败文案两态；reject 面两种", async () => {
@@ -4028,6 +4042,7 @@ const turnErrorNodes: DockNode[] = [
 
 describe("dock 动作行与 host 写通道", () => {
   beforeEach(resetDomEnv);
+
   afterEach(teardownDomEnv);
 
   it("重试发出续跑文案；失败进错误条；无 target 时不出编辑入口", async () => {
@@ -4389,6 +4404,7 @@ async function mountInjectedSettingsCard(ctx: MockClientCtx): Promise<HTMLElemen
 
 describe("cardStore：快照引用稳定化与投影降级", () => {
   beforeEach(resetDomEnv);
+
   afterEach(teardownDomEnv);
 
   it("同一宿主快照复用缓存对象；subscribe 直通宿主 scope", () => {
@@ -4438,6 +4454,7 @@ describe("cardStore：快照引用稳定化与投影降级", () => {
 
 describe("commitTouched：一次命名空间 mutation", () => {
   beforeEach(resetDomEnv);
+
   afterEach(teardownDomEnv);
 
   it("多字段 + providerExcludes → 一次 mutate，ops 齐全、revision 取保存时刻", async () => {
@@ -4523,6 +4540,7 @@ describe("commitTouched：一次命名空间 mutation", () => {
 
 describe("设置卡保存闭环（真实 hooks.card + mutate）", () => {
   beforeEach(resetDomEnv);
+
   afterEach(teardownDomEnv);
 
   it("改开关 → 保存 → 宿主落库 → 草稿清空回到无改动态", async () => {
@@ -4677,6 +4695,7 @@ const xkiroRow = { provider: "xkiro", mode: "normal", maxRetries: 5, hasQuota: f
 
 describe("RetryPolicySection 传输面与暂存语义", () => {
   beforeEach(resetDomEnv);
+
   afterEach(teardownDomEnv);
 
   it("档位推断含 off；坏字段按空值降级；非对象行直接丢弃", async () => {
@@ -4909,6 +4928,7 @@ describe("RetryPolicySection 传输面与暂存语义", () => {
 
 describe("覆盖确认判据与码表编辑器状态", () => {
   beforeEach(resetDomEnv);
+
   afterEach(teardownDomEnv);
 
   it("手写码表恰为规范次数 → 整表替换档位先确认（例1 回归）", async () => {
@@ -5308,6 +5328,7 @@ describe("覆盖确认判据与码表编辑器状态", () => {
 
 describe("写通道自身的抛错面（save 的 catch）", () => {
   beforeEach(resetDomEnv);
+
   afterEach(teardownDomEnv);
 
   it("set 以非 Error reject → 原值进文案（不显示 undefined）", async () => {
@@ -5339,6 +5360,7 @@ describe("写通道自身的抛错面（save 的 catch）", () => {
 // ── i18n：dock 与卡片文案取自官方 locale 字典（切语言 = 换 translator）──────
 describe("卡片双语（@deepseek-ai/dsh-client-locale 契约）", () => {
   beforeEach(resetDomEnv);
+
   afterEach(teardownDomEnv);
 
   /** 一条瞬时失败待办：横幅 + 取消按钮 + 开关行，覆盖 dock 三类文案。 */
@@ -5436,6 +5458,7 @@ function panelStatusOf(over: Partial<SessionStatus> = {}): SessionStatus {
 
 describe("会话侧栏小节：SessionStatus 避让", () => {
   beforeEach(resetDomEnv);
+
   afterEach(teardownDomEnv);
 
   const panelReader = {
