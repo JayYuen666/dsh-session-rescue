@@ -468,6 +468,7 @@ function goalEvents(turn: number, endKind: string): unknown[] {
 function listenerOf(
   ctx: MockCtx,
 ): (payload: unknown, next: () => Promise<unknown>) => Promise<unknown> {
+  // type-escape: MockCtx 的 handlers 是测试替身自己记的字典，取出的监听器只能按本用例声明的瀑布形参形状收窄；类型层没有这条事件的签名。
   return ctx.handlers["agent/request-error"] as unknown as (
     payload: unknown,
     next: () => Promise<unknown>,
@@ -556,6 +557,7 @@ const nextNoop = async (): Promise<undefined> => undefined;
  *  fiber.ts resolveConfig）。用它证明「数值下限」闸门在 schema 层，而不是插件代码里
  *  随手一处 `||` 兜底——后者是本次要删掉的死分支。 */
 function rowValid(row: Record<string, unknown>): boolean {
+  // type-escape: 要直取 schemastery 的 ~standard.validate 这条内部协议，插件的公开类型不暴露它；不逃逸就验不到「数值下限闸门在 schema 层」。
   const schema = plugin as unknown as {
     Config: { "~standard": { validate: (value: unknown) => { issues?: unknown } } };
   };
@@ -685,6 +687,7 @@ describe("载荷边界（防御式）", () => {
   });
 
   it("request-error 无 agent / 无 session / failure 非对象 → 委托 next", async () => {
+    // type-escape: handlers 是测试替身记录的字典，取值处只能按瀑布形参形状收窄；这条负例要的正是「载荷缺失时委托 next」。
     const listener = ctx.handlers["agent/request-error"] as unknown as (
       payload: unknown,
       next: () => Promise<unknown>,
@@ -1005,6 +1008,7 @@ describe("请求级 429 重试边界", () => {
   it("等待中 signal 中止（onAbort 监听路径）→ 终结不重发，不占名额", async () => {
     const ctx = createCtx();
     applyPlugin(ctx);
+    // type-escape: ctx.handlers 是替身字典，监听器签名只在用例内声明；不逃逸就得给替身造一整套事件类型，而它只服务这三条 429 边界。
     const listener = ctx.handlers["agent/request-error"] as unknown as (
       payload: unknown,
       next: () => Promise<unknown>,
@@ -1035,6 +1039,7 @@ describe("请求级 429 重试边界", () => {
   it("超上限后计数清空：同一会话下一批失败重新从头重试", async () => {
     const ctx = createCtx();
     applyPlugin(ctx);
+    // type-escape: 同上，替身字典里取出的 request-error 监听器没有静态签名；本用例只按 (payload,next) 这一种瀑布形状收窄。
     const listener = ctx.handlers["agent/request-error"] as unknown as (
       payload: unknown,
       next: () => Promise<unknown>,
@@ -1470,6 +1475,7 @@ describe("resumeAfterReconnect 分支", () => {
     assert.ok(service !== undefined, "Remote 读面没注册到上下文");
     // 服务实例上那位 `runtime` 就是插件装配的那一份状态（不是测试另造的假件），
     // 所以这里改的是真台账：脏 kind 从这一位进来，走的还是生产那条恢复路。
+    // type-escape: Remote 服务的公开面没有 runtime 这一位（它是装配期的内部台账）；本用例要改的是真台账，只能就地声明这一段形状。
     const live = service as unknown as {
       runtime: { suspendedSnapshots: { value: { pending: { kind: string } }[] } };
     };
@@ -2569,6 +2575,7 @@ describe("请求级重试部署值", () => {
   });
 
   it("三项部署值不标 volatile ⇒ 设置表单仍是十四项", async () => {
+    // type-escape: plugin.Config 是 schemastery 生成的运行期对象，静态类型上没有 SchemaNode 那套面；不收敛就投影不出 volatile 字段集。
     const form = volatileFormOf(plugin.Config as unknown as SchemaNode);
     assert.equal(form?.length, 14, "部署值不进表单，表单字段集不变");
     for (const key of ["requestRetryMax", "requestRetryBackoffMs", "requestRetryBackoffCapMs"]) {

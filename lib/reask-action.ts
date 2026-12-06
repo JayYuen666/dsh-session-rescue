@@ -247,6 +247,7 @@ export async function stopAndReaskSession(
       cancelFailure = failureOf(stopped);
     }
   } catch (error) {
+    // gates-allow: 取消失败记进 cancelFailure 后还要等会话空闲，不能在这里返回
     cancelFailure = {
       ok: false,
       message: String(error),

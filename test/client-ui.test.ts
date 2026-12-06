@@ -366,6 +366,7 @@ function danglingSaved(): void {
 // 原先挂在根上一模一样；漏登记的套件会直接没有 window，当场红，不会静默放行）。
 function resetDomEnv(): void {
   win = new Window();
+  // type-escape: happy-dom 把 window/document 装进 Node 的 globalThis，而 TS 的 globalThis 类型上并没有这些键；不逃逸成可索引记录就只能退回 any。
   const globals = globalThis as unknown as Record<string, unknown>;
   // Node ≥22 的 globalThis.navigator 是 getter-only：用 defineProperty 覆盖。
   Object.defineProperty(globals, "window", { value: win, configurable: true, writable: true });
@@ -391,7 +392,9 @@ function resetDomEnv(): void {
     configurable: true,
     writable: true,
   });
+  // type-escape: happy-dom 的 Element 与 lib.dom 的 HTMLElement 是两份互不兼容的类型身份，运行期却是同一个对象；不在此收敛，后续 DOM 断言全部要裸 any。
   mountHost = win.document.createElement("div") as unknown as HTMLElement;
+  // type-escape: 同一份 happy-dom body 只用到 append 这一位，故按最小形状收窄；直奔 lib.dom 的 HTMLElement 会因类型身份不同而编译失败。
   (win.document.body as unknown as { append: (child: Node) => void }).append(mountHost);
   // 重置 client apply 幂等守卫（globalThis.__sessionRescueApplied）：否则
   // 首个用例 apply 后后续用例的 apply 直接 return，slot/locale 均不注册。
@@ -403,6 +406,7 @@ function resetDomEnv(): void {
 async function teardownDomEnv(): Promise<void> {
   await unmountRoot();
   await win.happyDOM.close();
+  // type-escape: 拆卸期要 delete 装进 globalThis 的 window/document/navigator 三位；它们不在 TS 的 globalThis 类型里，不转成可索引记录就删不掉。
   const globals = globalThis as unknown as Record<string, unknown>;
   delete globals["window"];
   delete globals["document"];
@@ -421,6 +425,7 @@ async function teardownDomEnv(): Promise<void> {
 function reactProps<Props>(element: Element): Props {
   const key = Object.keys(element).find((keyName) => keyName.startsWith("__reactProps$"));
   assert.ok(key !== undefined, "拿到 React props");
+  // type-escape: React 把 props 挂在元素实例的 __reactProps$ 私有键上，官方没有这套类型；不按调用点声明的 Props 收窄，二十余处用例就得各自裸断言。
   return (element as unknown as Record<string, Props>)[key]!;
 }
 
@@ -5461,6 +5466,7 @@ describe("会话侧栏小节：SessionStatus 避让", () => {
 
   afterEach(teardownDomEnv);
 
+  // type-escape: 夹具只实现被卡片读到的 state 一位，与 RescueReader 的完整契约不同形；不逃逸就得为每个用例补齐其余方法。
   const panelReader = {
     state: async () => ({
       ok: true,
@@ -5472,11 +5478,13 @@ describe("会话侧栏小节：SessionStatus 避让", () => {
     status: SessionStatus,
     reader: RescueReader | undefined = panelReader,
   ): Promise<void> {
+    // type-escape: brandString 的 T 只出现在返回位与并集成员里，传普通字符串推不出 SessionId（会退到约束 Branded<string>），运行期是同一串故就地收窄。
     const snapshot = new Map([[brandString("s1") as unknown as SessionId, status]]);
     const useSessionStatus: UseSessionStatus = (selector) => selector(snapshot);
     await mount(
       React.createElement(RescuePanelSection, {
         t: tZh,
+        // type-escape: SessionStatus 一侧要求 SessionId 品牌，而 brandString 无显式实参只能退回 Branded<string>；运行期同一个字符串，故就此收窄。
         sessionId: brandString("s1") as unknown as SessionId,
         reader,
         useSessionStatus,
@@ -5494,6 +5502,7 @@ describe("会话侧栏小节：SessionStatus 避让", () => {
   });
 
   it("读取器返回非对象 → 空树", async () => {
+    // type-escape: 要伪造 state 返回数组这种契约外形状，以触达卡片对非对象返回的否定分支；合法的 RescueReader 永远给不出这个值。
     const rawArray = { state: async () => [] } as unknown as RescueReader;
     await renderPanel(panelStatusOf(), rawArray);
     await act(async () => {
@@ -5503,6 +5512,7 @@ describe("会话侧栏小节：SessionStatus 避让", () => {
   });
 
   it("pending 与 disabled 都走非默认分支", async () => {
+    // type-escape: 夹具只写 state 一位并给出 pending 与 disabled 两个非默认值，与 RescueReader 完整契约不同形；不逃逸就得补齐全部方法。
     const pendingReader = {
       state: async () => ({
         ok: true,
@@ -5530,6 +5540,7 @@ describe("会话侧栏小节：SessionStatus 避让", () => {
     await mount(
       React.createElement(RescuePanelSection, {
         t: tZh,
+        // type-escape: sessionId 位要求 SessionId 品牌，而 brandString 推不出该实参（会退回 Branded<string>）；运行期是同一字符串，故就地收窄。
         sessionId: brandString("s1") as unknown as SessionId,
         reader: undefined,
         useSessionStatus,
@@ -5547,6 +5558,7 @@ describe("会话侧栏小节：SessionStatus 避让", () => {
         pendingInteraction: {
           key: "ask-1",
           kind: "ask",
+          // type-escape: pendingInteraction.sessionId 同样要 SessionId 品牌；brandString 无显式实参推不出它，运行期同一串，故就地收窄。
           sessionId: brandString("s1") as unknown as SessionId,
         },
       }),

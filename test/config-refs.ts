@@ -45,6 +45,7 @@ export interface ConfigureCall {
 export function configDict(): Record<string, SchemaNode> {
   // 先确认 Config 在位再解构：默认导出形状变了时，`const { dict } = undefined` 的
   // TypeError 会把本函数要给的「schema 形状变了」诊断整个吞掉。
+  // type-escape: plugin 的默认导出形状由 schemastery 生成，Config 不在其静态类型上；不先收窄成 SchemaNode，就给不出「schema 形状变了」这条带诊断的失败。
   const config = plugin.Config as unknown as SchemaNode | null | undefined;
   // 只判 `!== undefined` 会把 `Config: null` 放到下一句的解构里，抛的还是那个不带诊断的 TypeError。
   assert.ok(

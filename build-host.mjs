@@ -65,7 +65,7 @@ if (invokedDirectly(import.meta.filename)) {
   try {
     await main();
   } catch (error) {
-    // 写到磁盘在构建成功之后，所以走到这里时既有 host.js 一定没被改动——把这条说清楚，
+    // gates-allow: 写到磁盘在构建成功之后，所以走到这里时既有 host.js 一定没被改动——把这条说清楚，
     // 免得把「构建失败」误读成「产物被写坏」。
     console.error("[build-host.mjs] 构建失败，既有 host.js 未被改动：", error);
     process.exitCode = 1;

@@ -160,6 +160,23 @@ const GOAL_ACTIVATION_DISARMED = "disarmed";
  *  它有一条「停机后接管」的活路径，判据在触发侧，见 GOAL_SOURCE_KIND。 */
 const SCHEDULE_SOURCE_KIND = "schedule";
 
+/** 官方 `session-auto-resume` 续跑时写的 source.kind（packages/experimental/session-auto-resume
+ *  的 `followup(..., { source: { kind: 'session-auto-resume' } })`）。它与 schedule 同属
+ *  「外部机制开的回合」：该回合失败后的续跑归驱动方，本插件再注一条就是双开抢同一个回合。
+ *  官方包实验性、默认关闭，因此这条常量只在真正双开时生效，不影响默认装配。 */
+const AUTO_RESUME_SOURCE_KIND = "session-auto-resume";
+
+/** 外部回合驱动者的展示名与归属包：日志文案与让路分支共用一份，避免每处各写一张表。 */
+interface ExternalTurnDriver {
+  readonly label: string;
+  readonly owner: string;
+}
+
+const EXTERNAL_TURN_DRIVERS: ReadonlyMap<string, ExternalTurnDriver> = new Map([
+  [SCHEDULE_SOURCE_KIND, { label: "schedule", owner: "dsh-schedule" }],
+  [AUTO_RESUME_SOURCE_KIND, { label: "auto-resume", owner: "dsh-session-auto-resume" }],
+]);
+
 /** 本插件注入消息的 producer-owned source.kind。0.1.7 的 V4 准入拒收旧的
  *  `{ kind: 'plugin', plugin }` 包装（session-format-v3-to-v4 message-sources.ts
  *  对每个持久消息位抛 "format v4 message requires a producer-owned source kind"），
@@ -720,8 +737,11 @@ function factsOf(runtime: ApplyRuntime, session: SessionEventsLike): RescueFacts
  * 最后回合的复盘（agent/status→idle 的三项判定之源）：投影可用则 O(1) 读，
  * 否则回退全量扫描（与迁移前同一入口、同一判据）。
  */
-async function reviewOf(runtime: ApplyRuntime, agent: RescueAgent): Promise<TurnReview> {
-  const state = factsOf(runtime, agent.session);
+async function reviewOf(
+  runtime: ApplyRuntime,
+  agent: RescueAgent,
+  state: RescueFacts | undefined = factsOf(runtime, agent.session),
+): Promise<TurnReview> {
   const projected = state === undefined ? undefined : reviewFromFacts(state);
   if (projected !== undefined) {
     return projected;
@@ -1089,7 +1109,7 @@ async function preFireCheckSafely(
   } catch (error) {
     runtime.scheduler.settle(sessionId, "skipped");
     console.error(`[session-rescue] ${sessionId}: auto-${kind} check threw (${String(error)})`);
-    verdict = undefined;
+    return undefined as PreFireVerdict | undefined;
   }
   return verdict;
 }
@@ -1674,6 +1694,7 @@ async function handleRequestError(
     // oxlint-disable-next-line node/callback-return -- 见上
     downstream = await next();
   } catch (error) {
+    // gates-allow: 下游失败按"无决策"继续，本阶梯还要接手；return 会跳过整段阶梯
     console.warn(
       `[session-rescue] ${agent.session.id}: downstream request-error recovery failed (${String(error instanceof Error ? error.message : error)}) — taking over with own ladder`,
     );
@@ -1826,7 +1847,7 @@ function scheduleInjection(runtime: ApplyRuntime, opts: InjectionOptions): void 
       runtime.scheduler.settle(sessionId, "fired");
       console.info(`[session-rescue] ${sessionId}: auto-${kind} message sent`);
     } catch (error) {
-      // 发送抛错（通常是传输/连接类瞬时问题）：不丢待办，挂起等待重连恢复，
+      // gates-allow: 发送抛错（通常是传输/连接类瞬时问题）：不丢待办，挂起等待重连恢复，
       // 由 client 的 connection/reset 信号触发重新武装（聪明重试：断连窗口
       // 内不再空发，重连后按原 fireAt 剩余时间补发）。
       const pending = runtime.scheduler.suspendSession(sessionId);
@@ -1918,7 +1939,7 @@ function resumeAfterReconnect(runtime: ApplyRuntime): void {
               `[session-rescue] ${item.sessionId}: auto-${pending.kind} message sent after reconnect`,
             );
           } catch (error) {
-            // 恢复后再次发送失败：再挂起一次，等下一次 connection/reset。
+            // gates-allow: 恢复后再次发送失败：再挂起一次，等下一次 connection/reset。
             const again = runtime.scheduler.suspendSession(item.sessionId);
             if (again === null) {
               console.error(
@@ -2045,10 +2066,12 @@ async function handleAgentError(runtime: ApplyRuntime, payload: AgentErrorPayloa
   // （其 README「No abnormal auto-retry」），排期侧一律让路等于这条失败回合永久没人收尾。
   // 让路/接管的判据在触发侧读它的停机位（见 goalTakeoverVerdict）。
   // Schedule 提醒回合不同：回合由官方定时任务开启，本插件无从判断这次失败该不该由自己
-  // 续跑——提醒本身就是用户安排的动作，不是被打断的工作。
-  if (opener === SCHEDULE_SOURCE_KIND) {
+  // 续跑——提醒本身就是用户安排的动作，不是被打断的工作。官方 session-auto-resume 的
+  // 恢复回合同策：它自己会在会话恢复时跟进，本插件再注一条就是两个续跑器抢同一回合。
+  const driver = opener === null ? undefined : EXTERNAL_TURN_DRIVERS.get(opener);
+  if (driver !== undefined) {
     console.info(
-      `[session-rescue] ${sessionId}: turn ${turn} is schedule-driven — resume suppressed (dsh-schedule owns it)`,
+      `[session-rescue] ${sessionId}: turn ${turn} is ${driver.label}-driven — resume suppressed (${driver.owner} owns it)`,
     );
     return;
   }
@@ -2098,7 +2121,8 @@ interface CompletedTurnOptions {
   openTodos: number | null;
   todoUpdatedInTurn: boolean;
   awaitsUser: boolean;
-  scheduleDrivenTurn: boolean;
+  /** 该回合由外部驱动者开启时给出它的归属；null = 用户/本插件开的回合。 */
+  externalDriver: ExternalTurnDriver | null;
 }
 
 function handleCompletedTurn(
@@ -2134,9 +2158,10 @@ function handleCompletedTurn(
   if (opts.awaitsUser) {
     return;
   }
-  // 官方 Schedule 开的回合同理：提醒本身就是用户安排的动作，它带来的未闭合待办不该被
-  // 读成「模型自己撂下没做完」。goal 轮不在此列——让路/接管由触发侧判 driver 的停机位。
-  if (opts.scheduleDrivenTurn) {
+  // 官方 Schedule / session-auto-resume 开的回合同理：驱动方自己收口，它带来的未闭合
+  // 待办不该被读成「模型自己撂下没做完」。goal 轮不在此列——让路/接管由触发侧判
+  // driver 的停机位。
+  if (opts.externalDriver !== null) {
     return;
   }
   // 总线写入：带着未闭合待办结束回合（等用户/goal/schedule 驱动的合法收尾不计）。
@@ -2155,6 +2180,29 @@ function handleCompletedTurn(
     kind: "unfinished",
     text: messages.unfinishedText,
   });
+}
+
+/** 外部驱动者：opener 命中按它查；窗口未命中时用复盘事实里的 schedule 位兜底。 */
+export function externalDriverOf(
+  opener: string | null,
+  scheduleDrivenTurn: boolean,
+): ExternalTurnDriver | undefined {
+  const kind = opener ?? (scheduleDrivenTurn ? SCHEDULE_SOURCE_KIND : null);
+  return kind === null ? undefined : EXTERNAL_TURN_DRIVERS.get(kind);
+}
+
+/** 读本轮 opener：投影态命中直接用，窗口未命中才回退事件全量扫描。 */
+async function resolveTurnOpener(
+  runtime: ApplyRuntime,
+  agent: RescueAgent,
+  facts: Parameters<typeof turnOpenerKind>[0] | undefined,
+  turn: number,
+): Promise<string | null> {
+  const projected = facts === undefined ? undefined : turnOpenerKind(facts, turn);
+  if (projected !== undefined) {
+    return projected;
+  }
+  return scanOpenerKind(await readEvents(runtime, agent.session), turn);
 }
 
 async function handleAgentStatus(
@@ -2184,7 +2232,10 @@ async function handleAgentStatus(
     return;
   }
 
-  const review = await reviewOf(runtime, agent);
+  // 投影态读一次，review 与 opener 两位共用：两次独立读会把同一份 schema 校验跑两遍，
+  // 也会让「装载期只读投影」的判据多记一笔。
+  const facts = factsOf(runtime, agent.session);
+  const review = await reviewOf(runtime, agent, facts);
   if (review.lastTurn === null) {
     return;
   }
@@ -2203,10 +2254,16 @@ async function handleAgentStatus(
     return;
   }
 
+  // 外部驱动者判定一次读、两条分支共用：opener 在事件流里署名，facts 里的
+  // scheduleDrivenTurn 只覆盖 schedule 一种，留着它作回退（opener 窗口未命中时仍能识别）。
+  // facts 是上面 reviewOf 已经过 schema 的那一份；窗口未命中才回退全量扫描。
+  const opener = await resolveTurnOpener(runtime, agent, facts, review.lastTurn);
+  const externalDriver = externalDriverOf(opener, review.scheduleDrivenTurn);
+
   if (review.lastReasonKind === "max-tokens") {
-    if (review.scheduleDrivenTurn) {
+    if (externalDriver !== undefined) {
       console.info(
-        `[session-rescue] ${sessionId}: turn ${review.lastTurn} is schedule-driven — continue suppressed`,
+        `[session-rescue] ${sessionId}: turn ${review.lastTurn} is ${externalDriver.label}-driven — continue suppressed`,
       );
       return;
     }
@@ -2237,7 +2294,7 @@ async function handleAgentStatus(
     openTodos: review.openTodos,
     todoUpdatedInTurn: review.todoUpdatedInTurn,
     awaitsUser: review.awaitsUser,
-    scheduleDrivenTurn: review.scheduleDrivenTurn,
+    externalDriver: externalDriver ?? null,
   });
 }
 
@@ -2258,10 +2315,13 @@ async function steerReviewVerdict(
   if (review.awaitsUser) {
     return "awaits-user";
   }
-  if (review.scheduleDrivenTurn) {
-    return "schedule-driven";
+  const opener = await openerKindOf(runtime, agent, review.turn);
+  // opener 窗口没命中时退回复盘事实：schedule 的判据两侧同源，这一支是兜底。
+  const driver = externalDriverOf(opener, review.scheduleDrivenTurn);
+  if (driver !== undefined) {
+    return `${driver.label}-driven`;
   }
-  if ((await openerKindOf(runtime, agent, review.turn)) === GOAL_SOURCE_KIND) {
+  if (opener === GOAL_SOURCE_KIND) {
     return "goal-driven";
   }
   return null;
@@ -2327,6 +2387,7 @@ async function handleTurnStopping(
       `[session-rescue] ${sessionId}: steer at turn ${String(turn)} (open todos) — continuing in-turn`,
     );
   } catch (error) {
+    // gates-allow: steer 失败的出口是日志；这一趟没有调用方等返回值
     console.error(`[session-rescue] ${sessionId}: steer failed: ${String(error)}`);
   }
 }

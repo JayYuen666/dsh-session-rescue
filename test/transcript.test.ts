@@ -115,6 +115,7 @@ describe("userText", () => {
   });
 
   it("text 非字符串 → null", () => {
+    // type-escape: 伪造 text 非字符串的畸形节点以触达 userText 的否定分支；合法的 ContentBlock 里给不出 42 这个值。
     assert.equal(userText([{ type: "text", text: 42 } as unknown as ContentBlock]), null);
   });
 

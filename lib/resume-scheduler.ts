@@ -111,7 +111,7 @@ function releaseTimer(rec: SessionRecord): void {
     try {
       rec.disposeTimer();
     } catch {
-      /* 释放失败不阻断当前动作：记录马上就要被丢弃或重置。 */
+      // gates-allow: 释放失败不阻断当前动作：记录马上就要被丢弃或重置。
     }
     rec.disposeTimer = null;
   }

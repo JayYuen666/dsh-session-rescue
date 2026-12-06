@@ -1,7 +1,11 @@
 import { describe, it, beforeEach } from "vitest";
 import { logged } from "./setup-logs.ts";
 import assert from "node:assert/strict";
-import plugin, { RESCUE_REMOTE_NAMESPACE, SessionRescueRemoteService } from "../host.ts";
+import plugin, {
+  externalDriverOf,
+  RESCUE_REMOTE_NAMESPACE,
+  SessionRescueRemoteService,
+} from "../host.ts";
 import { ReaskSeen } from "../lib/reask-host.ts";
 import { Context } from "@deepseek-ai/cordis";
 // 投影替身按读点现折会话事件流：真注册表逐事件增量折叠，同一串事件下与测试树的折叠入口
@@ -26,6 +30,7 @@ const AGENT_REQUEST_ERROR_EVENT = "agent/request-error";
 const TODO_WRITE_EVENT = "todo/write";
 const AGENT_TURN_STOPPING_EVENT = "agent/turn-stopping";
 const AGENT_DISPOSED_EVENT = "agent/disposed";
+const AUTO_RESUME_SOURCE_KIND = "session-auto-resume";
 /** 设置文档变更事件名：locale 偏好缓存据此失效，宿主按命名空间逐条推送。 */
 const SETTINGS_UPDATED = "settings/document-updated";
 /** 本包的 locale 命名空间（官方 client-locale 那条设置行投影出来的 ns）。 */
@@ -574,6 +579,15 @@ function replaceEvent(agent: { session: { evs?: unknown[] } }, event: unknown): 
   evs.push(event);
 }
 
+describe("外部驱动者判定", () => {
+  it("opener 命中按它查；窗口未命中时只认复盘事实里的 schedule 位", () => {
+    assert.equal(externalDriverOf(null, true)?.label, "schedule");
+    assert.equal(externalDriverOf(null, false), undefined);
+    assert.equal(externalDriverOf(AUTO_RESUME_SOURCE_KIND, false)?.label, "auto-resume");
+    assert.equal(externalDriverOf("unknown", false), undefined);
+  });
+});
+
 describe("settings 隐式注册（0.1.7：命名空间 = profile 条目 id）", () => {
   it("config schema 逐字段默认 = 0.1.6 交给 settings.register 的那份内置底座", async () => {
     // 0.1.7 删了 settings.register(ns, schema, { base })：命名空间 = profile 条目 id，
@@ -1116,6 +1130,45 @@ describe("触发前校验否决", () => {
     assert.equal(agent.followupCalls.length, 0);
   });
 
+  it("读事件期间 agent 转入运行 → await 后重判否决", async () => {
+    const agent = makeAgent("s1", "tokenrouter");
+    register(ctx, agent);
+    await ctx.fire(AGENT_ERROR_EVENT, payload(agent, 1, { code: "RATE_LIMIT", message: "x" }));
+    // 触发前校验先读到 idle；读事件流的 await 间隙里用户手动继续，安全网必须重判。
+    ctx.setService("sessionQuery", {
+      async observeSession() {
+        agent.status = "running";
+        return {
+          events: [],
+          [Symbol.dispose]: () => {
+            /* 测试替身无资源可释放 */
+          },
+        };
+      },
+    });
+    await ctx.tick();
+    assert.equal(agent.followupCalls.length, 0, "await 后见到 running 不得注入");
+  });
+
+  it("读事件期间 inbox 进消息 → await 后重判否决", async () => {
+    const agent = makeAgent("s1", "tokenrouter");
+    register(ctx, agent);
+    await ctx.fire(AGENT_ERROR_EVENT, payload(agent, 1, { code: "RATE_LIMIT", message: "x" }));
+    ctx.setService("sessionQuery", {
+      async observeSession() {
+        agent.inbox = { nextTurn: [{ id: "queued" }], nextStep: [] };
+        return {
+          events: [],
+          [Symbol.dispose]: () => {
+            /* 测试替身无资源可释放 */
+          },
+        };
+      },
+    });
+    await ctx.tick();
+    assert.equal(agent.followupCalls.length, 0, "await 后见到 pending inbox 不得注入");
+  });
+
   it("失败轮之后已有新轮开启 → 否决", async () => {
     const agent = makeAgent("s1", "tokenrouter", {
       session: {
@@ -1533,6 +1586,54 @@ describe("completed 回合：todo 未闭合自动补跑（unfinished）", () => 
     assert.equal(ctx.timers.length, 0, "Schedule 开的回合不该触发 auto-continue");
   });
 
+  it("session-auto-resume 驱动的回合 → 抑制（交官方续跑器，不双重注入）", async () => {
+    const agent = makeAgent("s-auto", "tokenrouter", {
+      session: {
+        id: "s-auto",
+        snapshotEvents: () => [
+          { type: TURN_START_EVENT, seq: 0, time: 0, data: { turn: 7 } },
+          {
+            type: USER_MESSAGE_EVENT,
+            seq: 1,
+            time: 1,
+            data: { role: "user", content: [], source: { kind: AUTO_RESUME_SOURCE_KIND } },
+          },
+          evTodo(OPEN),
+          { type: "turn/end", seq: 4, time: 4, data: { turn: 7, reason: { kind: "completed" } } },
+        ],
+      },
+    });
+    register(ctx, agent);
+    await ctx.fire(AGENT_STATUS_EVENT, { agent, status: "idle" });
+    assert.equal(ctx.timers.length, 0, "官方续跑器开的回合不该触发 auto-unfinished");
+  });
+
+  it("session-auto-resume 驱动且以 max-tokens 收尾的回合 → 也不触发 auto-continue", async () => {
+    const agent = makeAgent("s-auto-cont", "tokenrouter", {
+      session: {
+        id: "s-auto-cont",
+        snapshotEvents: () => [
+          { type: TURN_START_EVENT, seq: 0, time: 0, data: { turn: 4 } },
+          {
+            type: USER_MESSAGE_EVENT,
+            seq: 1,
+            time: 1,
+            data: { role: "user", content: [], source: { kind: AUTO_RESUME_SOURCE_KIND } },
+          },
+          {
+            type: "turn/end",
+            seq: 4,
+            time: 4,
+            data: { turn: 4, reason: { kind: MAX_TOKENS_REASON } },
+          },
+        ],
+      },
+    });
+    register(ctx, agent);
+    await ctx.fire(AGENT_STATUS_EVENT, { agent, status: "idle" });
+    assert.equal(ctx.timers.length, 0, "官方续跑器开的回合不该触发 auto-continue");
+  });
+
   it("非 completed（error/aborted/max-tokens）→ 不走 unfinished 路径", async () => {
     for (const kind of ["error", "aborted", MAX_TOKENS_REASON]) {
       const localCtx = createMockCtx();
@@ -1699,6 +1800,7 @@ describe("模型线路来源：排期、归因与 pass 各用各的来源", () =
 
   /** 记一次「某条线路的请求失败了」：窗口内只有这条事件带得出实际线路。 */
   async function failRequest(agent: MockAgent, provider: string): Promise<void> {
+    // type-escape: ctx.handlers 是 MockCtx 记录的字典，监听器只在事件注册时存在；取出后按瀑布形参形状收窄是本文件一贯的收窄点。
     const handler = ctx.handlers[AGENT_REQUEST_ERROR_EVENT] as unknown as (
       payload: unknown,
       next: () => Promise<unknown>,
@@ -1771,6 +1873,7 @@ describe("模型线路来源：排期、归因与 pass 各用各的来源", () =
       },
     });
     register(ctx, agent);
+    // type-escape: 同上，handlers 字典里的 request-error 监听器没有静态签名；只能按用例声明的 (payload,next) 形状收窄。
     const handler = ctx.handlers[AGENT_REQUEST_ERROR_EVENT] as unknown as (
       payload: unknown,
       next: () => Promise<unknown>,
@@ -1889,6 +1992,7 @@ describe("agent/request-error 请求级 429 重试", () => {
 
   /** 取 request-error 监听器（waterfall 形态：payload+next → Promise<action>）。 */
   function reListener(box: MockCtx): REListener {
+    // type-escape: MockCtx.handlers 是无类型字典，REListener 是本 describe 自己声明的瀑布签名；收窄点集中在这一处，用例内不再重复断言。
     const handler = box.handlers[AGENT_REQUEST_ERROR_EVENT] as unknown as REListener;
     assert.ok(typeof handler === "function", "agent/request-error 监听器已注册");
     return handler;
@@ -1908,6 +2012,7 @@ describe("agent/request-error 请求级 429 重试", () => {
    *  「真的重发」时才占用，先 ++ 再判 abort 会白烧一次配额）。写成递归而非 for+await，避开
    *  no-await-in-loop。 */
   async function fireSequence(box: MockCtx, evt: unknown, times: number): Promise<unknown[]> {
+    // type-escape: 顺序触发要多次取同一个监听器，字典取值处仍只能按瀑布形状收窄；调用点因此不必各自断言。
     const listener = box.handlers[AGENT_REQUEST_ERROR_EVENT] as unknown as (
       payload: unknown,
       next: () => Promise<unknown>,
@@ -2221,6 +2326,7 @@ describe("agent/request-error 请求级 429 重试", () => {
     // 监听本体要一直挂到 signal 真中止或整条链被回收——在长驻宿主手里的那枚 signal 上就是
     // 一段无谓保留。测试替身按引用计数，所以「撤没撤」在这里是读得出来的事实，不是读注释。
     const counts = { added: 0, removed: 0 };
+    // type-escape: 替身只实现 aborted/addEventListener/removeEventListener 三位，用引用计数读「撤没撤」；完整 AbortSignal 会让用例造一堆无关成员。
     const stub = {
       aborted: false,
       addEventListener: (): void => {
@@ -2250,6 +2356,7 @@ describe("agent/request-error 请求级 429 重试", () => {
     const second = reListener(ctx)(armed("lk-dispose"), nextNoop);
     await Promise.resolve();
     assert.equal(counts.added, 2, "第二次武装又登记一枚");
+    // type-escape: runtime.backoffs 是装配期内部台账，不在 Remote 服务的公开类型上；本用例要直接迭代释放器集合，只能就地声明形状。
     const live = remoteOf(ctx) as unknown as { runtime: { backoffs: Set<() => void> } };
     assert.ok(live.runtime.backoffs.size > 0, "在途的退避等待把释放器登记进了 backoffs");
     // 直接迭代这个 Set：释放器会把自己从集合里摘掉，Set 的迭代器对被删的那一枚本就不再访问。
@@ -2663,6 +2770,7 @@ describe("0.1.7 隐式注册验收（volatile 字段投影）", () => {
   ];
 
   it("volatileForm(Config) 的字段集恰为 session-rescue 条目的十四项可编辑字段", async () => {
+    // type-escape: plugin.Config 是 schemastery 生成的运行期对象，静态类型不带 SchemaNode 面；不收敛就投影不出 volatile 字段集。
     const form = volatileFormOf(plugin.Config as unknown as SchemaNode);
     assert.ok(form !== null, "没有任何 volatile 字段 → 宿主 describe() 整条跳过本条目");
     assert.deepEqual(form.toSorted(), EDITABLE, "投影字段集与设置卡预期可编辑项不一致");
@@ -2734,6 +2842,7 @@ describe("agent/disposed 清理 requestRetryCounts 与 disabledSessions", () => 
     const localCtx = createMockCtx();
     applyPlugin(localCtx);
     const agent = makeAgent("dx1", "xkiro");
+    // type-escape: localCtx.handlers 是替身字典，监听器签名只在本用例声明；不逃逸就得为替身补一整套事件类型。
     const listener = localCtx.handlers[AGENT_REQUEST_ERROR_EVENT] as unknown as (
       result: unknown,
       next: () => Promise<unknown>,
@@ -3571,6 +3680,7 @@ describe("异步回退安全网与降级（方案A）", () => {
     applyPlugin(ctx);
     const agent = makeAgent("s-nocode", "tokenrouter");
     register(ctx, agent);
+    // type-escape: handlers 取值处只能按 (payload,next) 瀑布形状收窄；事件名与完整签名在宿主侧才有，本包类型面里没有。
     const handler = ctx.handlers[AGENT_REQUEST_ERROR_EVENT] as unknown as (
       payload: unknown,
       next: () => Promise<unknown>,

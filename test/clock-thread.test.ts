@@ -10,6 +10,7 @@ import { ResumeScheduler } from "../lib/resume-scheduler.ts";
 /** 绑定私有方法：先断言「是函数」再绑定，方法缺失时红因直接点名，而不是在
  *  后续调用上抛一句与成因对不上的 TypeError。两条用例共用这一段强转。 */
 function remainingMsForOf(scheduler: ResumeScheduler): (fireAt: number) => number {
+  // type-escape: remainingMsFor 是类的私有方法，公开类型上看不到；先按可选成员取出再断言是函数，方法缺失时的红因才点得出名字。
   const method = (scheduler as unknown as { remainingMsFor?: unknown }).remainingMsFor;
   assert.equal(
     typeof method,

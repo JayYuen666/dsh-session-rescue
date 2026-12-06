@@ -11,8 +11,8 @@
   <a href="https://www.npmjs.com/package/@jayyuen66/dsh-session-rescue"><img src="https://img.shields.io/npm/d18m/@jayyuen66/dsh-session-rescue?style=flat-square" alt="npm downloads (total)" /></a>
   <a href="https://github.com/JayYuen666/dsh-session-rescue/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/JayYuen666/dsh-session-rescue/ci.yml?branch=main&style=flat-square&label=ci" alt="ci" /></a>
   <img src="https://img.shields.io/badge/license-MIT-4c1?style=flat-square" alt="MIT" />
-  <img src="https://img.shields.io/badge/node-%5E24.22.3%7C%7C%3E%3D26.13.1-4c1?style=flat-square&logo=nodedotjs&logoColor=white" alt="node" />
-  <img src="https://img.shields.io/badge/dsh-%5E0.2.3--alpha.3-658EFF?style=flat-square" alt="dsh" />
+  <img src="https://img.shields.io/badge/node-%3E%3D24.22.3-4c1?style=flat-square&logo=nodedotjs&logoColor=white" alt="node" />
+  <img src="https://img.shields.io/badge/dsh-%5E0.2.3--alpha.4-658EFF?style=flat-square" alt="dsh" />
   <a href="https://github.com/deepseek-ai/deepseek-harness"><img src="https://img.shields.io/badge/powered_by_dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white" alt="powered by dsh" /></a>
 </p>
 
@@ -28,26 +28,6 @@
 </p>
 
 **A [dsh](https://github.com/deepseek-ai/deepseek-harness) plugin: three automatic user-role injections when a turn ends badly (transient failure / max-tokens truncation / an open todo list), a request-level last-resort rate-limit retry, and a client dock with manual recovery actions and a settings card. Zero model tools, zero HTTP routes of its own.**
-
-## <img src="https://api.iconify.design/lucide/file-text.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Contents
-
-- [ Contents](#-contents)
-- [ What it does](#-what-it-does)
-  - [How a decision is made](#how-a-decision-is-made)
-- [ Install](#-install)
-  - [ Shared version floor](#-shared-version-floor)
-- [ Verify it is live](#-verify-it-is-live)
-- [ What it does not provide](#-what-it-does-not-provide)
-- [ Enabling it in dsh](#-enabling-it-in-dsh)
-- [ The three automatic actions](#-the-three-automatic-actions)
-- [ Settings](#-settings)
-- [ Public interface](#-public-interface)
-- [ Data and privacy](#-data-and-privacy)
-- [ Known boundaries](#-known-boundaries)
-- [ FAQ](#-faq)
-- [ Development](#-development)
-- [ Feedback](#feedback)
-- [ License](#-license)
 
 ## <img src="https://api.iconify.design/lucide/shield.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> What it does
 
@@ -72,7 +52,7 @@
 - Classification (`classifyFailure`) is a fixed ladder. Permanent failure codes veto first (`CONTEXT_WINDOW_EXCEEDED` / `AUTH` / `INVALID_CREDENTIAL` / `MISSING_CREDENTIAL` / `INVALID_REQUEST` / `INVALID_ARGS` / `NO_ADAPTER` / `INVALID_MODEL_CONTEXT` / `INVALID_PREPARED_CALL`). The `QUOTA` code is then split by evidence: HTTP 429, `Retry-After` or rate-limit wording means transient; balance-exhausted wording means permanent. HTTP 401/403 and billing status 402 are permanent; the explicit transient codes (`RATE_LIMIT` / `SERVER` / `TIMEOUT` / `TRANSPORT` / `EMPTY_RESPONSE` / `INVALID_TOOL_ARGUMENTS`), HTTP 408/425/429/5xx and rate-limit wording are transient; `PI_AI_ERROR` with an unrecognized `finish_reason` or empty-response wording is transient. Everything unrecognized is permanent — conservative by design.
   - An `error` without a `.failure` face counts the same as permanent; the classifier unwraps host-wrapped `AggregateError` before giving up.
   - Classification is built-in safety logic; the card deliberately exposes no way to change it.
-- **Standing down:** non-root (subagent) sessions; `providerExcludes` hits `resume` only; the last `turn/end` says `aborted` (a user/parent/hook cancel — you stopped it, nothing is injected, no quota spent) or `interrupted` (a closing marker the host's crash repair writes for an orphaned turn, appended by the agent-loop resume path and never emitted live — state after a crash is unknown, so nothing is auto-injected either); the turn called `ask_user_question` (no catch-up); the turn was opened by the official Schedule reminder (all three kinds stand down).
+- **Standing down:** non-root (subagent) sessions; `providerExcludes` hits `resume` only; the last `turn/end` says `aborted` (a user/parent/hook cancel — you stopped it, nothing is injected, no quota spent) or `interrupted` (a closing marker the host's crash repair writes for an orphaned turn, appended by the agent-loop resume path and never emitted live — state after a crash is unknown, so nothing is auto-injected either); the turn called `ask_user_question` (no catch-up); the turn was opened by an external driver — the official Schedule reminder, or the official `session-auto-resume` (experimental, off by default) — all three kinds stand down.
   - A `"goal"` turn is decided **at fire time** from the official goal service, not unconditionally: `active` + `armed` (the driver is still driving) → stand down; `active` + `disarmed` (the driver gave up — by its own design it never auto-retries) → this plugin takes the round over; `paused` / `blocked` / `complete` are human or lifecycle decisions and are never overridden; an unreadable goal state stands down too.
 - **Pre-fire check** (`preFireCheck`): the agent is gone, the status is not `idle`, the inbox holds queued messages, or a newer turn already started → the pending injection is silently voided, without counting or entering cooldown.
 - **Quota is consecutive**: one `completed` turn zeroes `resume` / `continue`; `unfinished` only refills once the todo list closes (otherwise inject → still open → inject again would self-oscillate).
@@ -85,17 +65,16 @@ dsh plugin --profile web add @jayyuen66/dsh-session-rescue
 
 Remove with `dsh plugin --profile web remove @jayyuen66/dsh-session-rescue`. The package is on the public npm registry, so installation needs no credentials and no scoped-registry line.
 
-- **Requires Node.js `^24.22.3 || >=26.13.1`.** This is an ESM-only package; `engines.node` follows the host floor, so an installer rejects a Node the host itself will not start on.
-- **Requires host `dsh` at the `0.2.3-alpha.3` line or later.** The requirement the host reads is `engines.dsh` (`^0.2.3-alpha.3`), and it **decides alone**: once that branch answers, `peerDependencies` is not consulted. Prereleases take part in the range comparison (the host calls it with `includePrerelease: true`). The `@deepseek-ai/dsh-*` peers carry the same window; the exact `devDependencies` pins are the compile-time discipline, not an install gate. The support window rolls: this package is verified against every released host version inside the window at publish time and re-verified once the window moves, so the version number in this bullet is not a standing promise.
-- **No `@deepseek-ai/*` under `dependencies`, by contract** (`test/publish-manifest.test.ts` enforces it). Consumer profiles install with `nodeLinker: hoisted` and `autoInstallPeers: false`, so a host package under `dependencies` is materialized as a real directory next to the copy the running host already loaded — native tool calls then throw while build, typecheck and coverage stay green. The host packages `host.js` imports for value (`@deepseek-ai/dsh-brand`, `@deepseek-ai/dsh-typert-protocol`, `@deepseek-ai/schemastery`) are required peers repeated under `devDependencies` at the same pin, so the bundler externalizes them instead of inlining official function bodies.
-- **What ships**: the `prepare`-rebuilt `host.js` and `client.js`, `cordis.patch.yml`, plus `README*`, `LICENSE`, `CHANGELOG.md` and `icon.svg`. Artifacts are not committed. The client bundle is minified; externalization is asserted structurally from the chunk's module list, not from readable function names.
-- Install fails with 404: that version was never published (check `dist-tags.latest`). It usually means the sibling library package `@jayyuen66/dsh-plugin-shared` is not on the registry yet — `host.js` value-imports its `internal/tool/*` modules (`errors`, `instance-lock`, `lesson-bus`, `locale`, `record`, `remote-marker` and `session-projection`), and `client.js` value-imports `client`, so a missing one surfaces as `ERR_MODULE_NOT_FOUND`.
+- **Requires Node.js `>=24.22.3`.** This is an ESM-only package; `engines.node` is this package's uniform floor; the host's own range still governs whether the host starts.
+- **Requires host `dsh` at the `0.2.3-alpha.4` line or later.** The requirement the host reads is `engines.dsh` (`^0.2.3-alpha.4`), and it **decides alone**: once that branch answers, `peerDependencies` is not consulted. Prereleases take part in the range comparison (the host calls it with `includePrerelease: true`). The `@deepseek-ai/dsh-*` peers carry the same window; the exact `devDependencies` pins are the compile-time discipline, not an install gate. The support window rolls: this package is verified against every released host version inside the window at publish time and re-verified once the window moves, so the version number in this bullet is not a standing promise.
+- **No `@deepseek-ai/*` under `dependencies`** (`test/publish-manifest.test.ts` pins it). Value-imported host packages are required peers and repeated at the same pin under `devDependencies`, so the bundler externalizes them instead of inlining official function bodies; `prepare` rebuilds the artifacts, which are never committed.
+- A 404 on install usually means the version was never published (check `dist-tags.latest`), or more often that `@jayyuen66/dsh-plugin-shared` is not on the registry yet — both `host.js` and `client.js` import it for value.
 
 ### <img src="https://api.iconify.design/lucide/arrow-down-to-line.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Shared version floor
 
 If your profile pins `@jayyuen66/dsh-plugin-shared` with a pnpm `overrides` entry, that pin must be at least the version this package declares. A lower pin installs a copy without the names imported at runtime, and the host then reports `N entries did not activate` together with `does not provide an export named ...` at boot — the package installs fine and never loads, and no per-repository CI run can see it.
 
-Bundle order decides it too: from alpha.3 on, when several bundles insert the same `dsh-plugin-shared` row, the first bundle in `dsh.profile.bundles` that declares the dependency decides which copy loads. Keep that copy at or above the version this package declares, and upgrade mixed old/new plugin sets together. From this release on, the client stylesheets (`meta.stylesheets`), `ProgressBar` and the save-path `useInvalidFields.clear({ guard })` require shared `0.3.3` or later; the `^0.3.1` / `^0.3.2` ranges only keep older plugins compatible, so treat `0.3.3` as the effective floor for releases and single-repository CI.
+Bundle order decides it too: from alpha.3 on, when several bundles insert the same `dsh-plugin-shared` row, the first bundle in `dsh.profile.bundles` that declares the dependency decides which copy loads. Keep that copy at or above the version this package declares, and upgrade mixed old/new plugin sets together. From this release on, the client stylesheets (`meta.stylesheets`), `ProgressBar` and the save-path `useInvalidFields.clear({ guard })` require shared `0.3.4` or later (the gate engine entry `./tool/gates` used by `scripts/gates.mjs` is not in `0.3.3`); the `^0.3.1` / `^0.3.2` ranges only keep older plugins compatible, so treat `0.3.4` as the effective floor for releases and single-repository CI.
 
 ## <img src="https://api.iconify.design/lucide/circle-check.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Verify it is live
 
@@ -117,10 +96,9 @@ Bundle order decides it too: from alpha.3 on, when several bundles insert the sa
 
 ## <img src="https://api.iconify.design/lucide/plug.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Enabling it in dsh
 
-- Bundle form: `dsh.bundle.patch` in `package.json` points at `cordis.patch.yml`, a list of operations whose `insert:` block carries a `- id: dsh-plugin-shared` supplier row (keep it enabled; disabling it removes the cards' shared component supply) plus the `- id: session-rescue` entry with `name: "@jayyuen66/dsh-session-rescue"` — the host scans `dsh.client` on bare-name entries only. The card components come from the shared client row, externalized as `@jayyuen66/dsh-plugin-shared/client`; the host module table provides `react`, `zod` and that shared row. `dsh plugin add/remove` maintains the assembly layer.
-- The host half hard-depends on `timer` and `settings` (`inject: ["timer", "settings"]`); the read surface is registered through an injected child fiber into the host `remote` gateway. It does not depend on `webServer`, so a host without that service (TUI) keeps auto-recovery working and only loses the settings card's data plane.
-- The settings card lives in `plugins.bundle.config` on the plugin page, keyed by the **bundle package name**; `configForms.get()` and the settings namespace stay the bare entry id `session-rescue`. Edits are staged, Save writes them into settings, Revert discards.
-- Without UI, deployment defaults go on the registration line's `config:`; precedence = card runtime value > line `config` > schema `.default()`, and an invalid `config` fails the plugin load loudly.
+- The bundle patch carries the `- id: dsh-plugin-shared` supplier row (keep it enabled; disabling it removes the cards' shared component supply) and a bare-name `- id: session-rescue` entry.
+- The host half hard-depends on `timer` and `settings`, and registers its read surface through an injected child fiber on the host `remote` gateway; a host without `webServer` (TUI) keeps auto-resume and only loses the card's data section.
+- The card is keyed by **bundle package name**, while `configForms.get()` and the settings namespace use the entry id `session-rescue`. Deployment defaults go on the row's `config:`; precedence is card value > row `config` > schema default.
 
 ## <img src="https://api.iconify.design/lucide/refresh-cw.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> The three automatic actions
 
@@ -138,7 +116,7 @@ Bundle order decides it too: from alpha.3 on, when several bundles insert the sa
 
 Settings live on the **session-rescue** card. Namespace `session-rescue` is the entry id (implicit registration); the form and line `config` share one `Config` schema. The card shows seconds and stores milliseconds. Its thirteen hinted fields are the reference for ranges and effects; this README does not keep a second field list.
 
-`enabled` is the one visible field without an inline hint. It defaults to on; turning it off stops all three injections and the request-level 429 retry while keeping the manual dock. Default gates are `resume` 10 s / 120 s / 3, `continue` 3 s / 60 s / 3, and `unfinished` 5 s / 120 s / 2. `chainResumeDelayMs` defaults to 60 s, `resumeOnOpenTodos` is on, `unfinishedSteerMode` is off, and `providerExcludes` is empty. Card values are read per decision, so saving them needs no restart.
+`enabled` is the one visible field without an inline hint. It defaults to on; turning it off stops all three injections and the request-level 429 retry while keeping the manual dock. Ranges and defaults for the rest live in the card hints. Card values are read per decision, so saving them needs no restart.
 
 `providerExcludes` matches provider strings exactly and case-sensitively, and gates `resume` only. The provider retry section's selectors have section-level help; custom retry-code fields have their own hints. Presets are `default` / `enhanced` / `always` / `off` / `custom`; preset changes save in a batch, while **Save codes** replaces only `retryableCodes`. Request-level retry asks downstream first and takes only what downstream passes. Failure classification remains fixed and conservative, quotas remain consecutive, and the stand-down and pre-fire vetoes described above still apply.
 
@@ -149,24 +127,6 @@ The three `requestRetry*` rows are deployment values, not `.volatile()` card con
 | `requestRetryMax` | 0–20 | `5` | Request-level 429 retry cap |
 | `requestRetryBackoffMs` | non-empty `number[]` | `[2000, 5000, 10000, 20000, 30000]` | Backoff ladder; the configured array replaces the default as a whole |
 | `requestRetryBackoffCapMs` | ≥ 1000 ms | `30000` | Longest wait this plugin will take; a longer `Retry-After` settles terminally |
-
-## <img src="https://api.iconify.design/lucide/network.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Public interface
-
-Seven methods on the official Typert Remote namespace `sessionRescue`. Parameters go through strict codecs; results use `src-json`.
-
-| Method | Input | Reply |
-|---|---|---|
-| `state` | — | `ok` plus a per-session snapshot: pending kind, remaining-ms countdown, chained / suspended flags, fire counters, the per-session switch |
-| `cancel` | `{ sessionId }` | Cancels that session's pending injection, suspended ones included |
-| `toggle` | `{ sessionId }` | Flips the per-session switch; switching off also cancels pendings. 409 when the toggle ledger is full with no dead session to evict |
-| `resume` | — | Restores suspended injections after a reconnect; `ok` plus the restored count |
-| `reask` | `{ sessionId, text, requestId }` | Host-side stop-and-reask: `cancel(keepInbox)`, prepend the re-ask to the front of `next-turn`, then wake the driver; retries carrying the same `requestId` answer `duplicate` without re-queuing |
-| `retryProviders` | — | Configurable providers with retry mode / count / quota coverage / current code list — the official `llm-pi-ai` dictionary plus alpha.3 provider rows; 503 when neither settings surface is readable |
-| `retryPolicy` | `{ provider, preset, retryableCodes? }` | Writes `providers.<name>.retryPolicy` for a dictionary provider, or the row's root `retryPolicy` for a provider row (presets `default` / `enhanced` / `always` / `off` / `custom`) via `settings.mutate`; `enhanced` keeps the current code list, `custom` replaces only `retryableCodes`; a revision conflict answers 409 |
-
-- A refusal's `status` is a retained semantic code, not an HTTP status of a route of this package — there are no routes.
-- Model-visible artifacts: the automatic continuation, one `role: "user"` message through `agent.followup()` (id like `session-rescue-<timestamp>-<seq>`, text from the fixed templates), plus the user message you submit through stop-and-reask. This package keeps no second retry configuration of its own.
-- Optional `lessonLoop` bus: when present it receives the `transient-failure`, `unclassified-failure`, `max-tokens` and `unfinished-turn` facts, and one `pass` once the same provider genuinely finishes a `completed` turn. An absent or throwing bus only warns; the main path never depends on it.
 
 ## <img src="https://api.iconify.design/lucide/lock.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Data and privacy
 
@@ -205,7 +165,8 @@ Seven methods on the official Typert Remote namespace `sessionRescue`. Parameter
 
 ```sh
 pnpm install
-pnpm run check   # typecheck → lint → client build → host build → types → tests → integration → property → format
+pnpm run check   # check:pre (gates, source only) → client build → host build → tests → integration → property → e2e → platform → check:post (coverage, assembly)
+pnpm run check:ci  # same chain without the trailing check:post — what CI runs; assembly evidence needs a real host (721M) and is recorded locally
 ```
 
 - Unit tests (hand-written host stubs) drive the pure chains: failure classification, scheduler gates, turn-facts fold, dock payload parse.

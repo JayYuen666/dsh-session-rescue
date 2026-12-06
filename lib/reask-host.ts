@@ -41,7 +41,7 @@ export function performHostReask(
   try {
     agent.cancel({ kind: "user" }, { keepInbox: true });
   } catch {
-    // cancel 抛错只说明「没停下」；重问仍插队，当前回合结束后会发出。
+    // gates-allow: cancel 抛错只说明「没停下」；重问仍插队，当前回合结束后会发出。
     warning = "cancel-failed";
   }
   const message: UserMessage = {

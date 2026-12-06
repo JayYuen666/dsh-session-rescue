@@ -4,6 +4,41 @@
 [语义化版本](https://semver.org/lang/zh-CN/)。这里的偏离是刻意的：版本标题不写发布日期，
 各版发布时间以 npm registry 为准（`npm view <包名> time` 取得到）。
 
+## 0.1.21
+
+### alpha.4 宿主适配
+
+本版跟随 dsh `0.2.3-alpha.4` 宿主线，并让官方自动续跑器优先收口。
+
+### Added
+
+- **门禁入口与三枚脚本。** `scripts/gates.mjs` 调 `gatesCli()`；`package.json` 增 `check:gates`（`node scripts/gates.mjs run --all`）、`check:close`（`run --close`，另跑 tests 与 lockfile）与 `check:report`（`run --report`，只报不阻塞）。`check` 链改成两段式：`check:pre`（`run --pre`，16 道只要源码的门）排在 `build` 之前；`check:post`（`run --post`，coverage 与 assembly-smoke）排在既有的四条分档测试之后——覆盖率门读的是 `test` 写出的 `coverage/coverage-summary.json`，排在它之前会把「产物旧于源码」判成红。`check:gates`（`run --all`）保留为一次跑全 18 道门的入口。
+- **检查器表。** `typecheckChecks` 逐条 `presetTsc`，覆盖四个程序（`tsconfig.json` / `tsconfig.host.json` / `tsconfig.client.json` / `tsconfig.build-scripts.json`）；`lintChecks` 为 `presetOxlint()` + `presetMarkdownlint(markdownlintConfigPath())` + `presetSvglint()`；`formatChecks` 为 `presetOxfmt()`。`unchecked` 白名单逐条写 `checkedBy` 与 `reason`：`.gitattributes` / `.gitignore` / `.npmrc` / `LICENSE` / `pnpm-lock.yaml`。
+- **`.gates/baseline.json` 入库，装配证据改为运行时生成。** 前者是 13 道门的棘轮基线（`lint` 不落条目，四道报告门只报不阻塞；本仓逐门为 0）。装配冒烟的证据（真实宿主启动、探针 HTTP 200 且 JSON `ok` 为真、子进程存活）现在由 `node scripts/gates.mjs record --live` 现场取证写进 `.gates/assembly.json`，该路径已进 `.gitignore`、不再入库——证据证明的是「这台机器上的这一次」，提交进来只会让别人继承一份与自己产物无关的读数。CI 不跑这一段：它跑的是 `check:ci`（`check` 去掉末尾 `check:post`），装配证据由本机 `record --live` 现取现写。
+- **`devDependencies` 增 `markdownlint-cli2` 与 `svglint`**（走根 catalog）。
+
+### Changed
+
+- **发布 workflow 与 CI 同口径。** `publish.yml` 的验证步从完整 `check` 改为 `check:ci` + `node scripts/gates.mjs run --only coverage`：干净检出没有 `.gates/assembly.json`，完整 `check` 会在 assembly-smoke 判「无证据」而挡住发布；覆盖率仍由 coverage 门在打包前把关。
+- **Node.js 下限统一为 `>=24.22.3`。** `engines.node` 从 `^24.22.3 || >=26.13.1` 改为 `>=24.22.3`，两份 README 与生成物口径同步；宿主自身仍按自己的 `engines.node` 决定能否启动。
+- **Markdown 与 SVG 进 lint 面。** `markdownlint-cli2` 与 `svglint` 从此与 oxlint 并列在 `lint` 门里；本仓两份 README、CHANGELOG 与 `THIRD_PARTY_NOTICES.md` 在改动前已是零命中，这一项是**保持**而不是清存量。
+- **类型逃逸逐处写理由。** 37 处 `as unknown as` 在同一行注释里补 `type-escape: <理由>`；`type-escapes` 门四类各自计数、各自只降不升，缺理由即红。
+- **静默吞异常的豁免显式化。** 17 处 catch 补 `gates-allow: <理由>`，写明为什么这里不处置异常（状态恢复路径上「读不到就按没有」这类分支）；被免掉的命中仍进 `facts`，不再无声放过。
+- **`session-auto-resume` 进入外部回合驱动让路集合。** `handleTurnEnd` 与 `handleAgentStatus` 共用 `EXTERNAL_TURN_DRIVERS` 映射：schedule 仍报 `schedule-driven`，auto-resume 报 `auto-resume-driven`；max-tokens 分支与日志骨架同步，避免两个续跑器同时收口。
+- `CompletedTurnOptions.scheduleDrivenTurn` 改为 `externalDriver`；`reviewOf` 支持传入已读状态，opener 只投影一次。两份 README 的让路条款补 `session-auto-resume`。
+- `engines.dsh`、peer 与开发钉版统一到 `0.2.3-alpha.4`；cordis / schemastery 随宿主族到 `4.2.0-alpha.3` / `3.20.0-alpha.3`。`host.js` 重建。
+
+#### Tests
+
+- 新增 completed 与 max-tokens 两条 auto-resume 让路用例；`test/log-templates` 的扫描骨架收敛为通用 `⟨slot⟩-driven`。`typecheck` 与全量 vitest 通过。
+
+本轮接入统一的仓库门禁体系。新增 `scripts/gates.mjs` 作为仓内唯一入口，类型检查、lint、格式、依赖环、密钥、静默跳过、静默吞异常、覆盖率、运行期 DDL、相对引用越界、I/O 容错、类型逃逸与装配冒烟统一交给 `@jayyuen66/dsh-plugin-shared/tool/gates` 的引擎，本仓只声明检查器表与白名单。
+
+### Docs
+
+- **README 精简。** 删除与设置卡重复的字段清单、内部装配细节与重复的 shared 下限段落；目录（TOC）退役，章节按「它做什么 → 安装 → 验证 → 不提供什么 → 用法/边界 → 设置 → 数据与隐私 → 已知边界 → 开发」收敛。
+- **设置段去重。** 删除默认闸门枚举，范围与默认值交给卡片；安装段的 peer/产物叙述合成两条。
+
 ## 0.1.20
 
 shared 经 catalog 抬到 `^0.3.3`（两份 README 与第三方声明同步）；开发工具链 catalog 与 CI 同步到当期现量（oxfmt 0.81.0 / oxlint 1.96.0 / vite 8.4.1，pnpm 12.25.1）。

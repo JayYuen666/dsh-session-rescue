@@ -512,7 +512,7 @@ function walk(dir: string): string[] {
       try {
         out.push(readFileSync(filePath, "utf8"));
       } catch {
-        // 同上：读不到就跳过，别让门禁自己炸。
+        // gates-allow: 同上：读不到就跳过，别让门禁自己炸。
       }
     }
   }

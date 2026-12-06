@@ -169,6 +169,7 @@ interface LoaderEntryFace {
 }
 
 function loaderDump(ctx: Context): string {
+  // type-escape: loader 是宿主的装载器服务，本包类型面里没有它的 entries()；诊断只需要 id 与 fiber.state 两位。
   const { loader } = ctx as unknown as { loader: { entries: () => Iterable<LoaderEntryFace> } };
   return JSON.stringify(
     Array.from(loader.entries(), (entry) => ({ id: entry.id, state: entry.fiber?.state })),
@@ -218,6 +219,7 @@ describe("真 settings 装配下的设置契约", () => {
 
   it("mutate 写路径经真 CAS：改值后行 config 现读，陈旧 revision 回 SETTINGS_CONFLICT", async () => {
     const rig = await start();
+    // type-escape: settings 服务来自宿主真装配，descriptor 形状不在本包类型面；用例只按 describe/mutate 两位收窄。
     const { settings } = rig.ctx as unknown as {
       settings: {
         describe: () => SettingsDescriptor[];

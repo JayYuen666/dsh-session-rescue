@@ -188,6 +188,7 @@ async function boot(
  *  插件的处理端在外面——本探测替身只在插件让位调用 next() 时才被调用到。
  *  这里只记录宿主交回的 `retryPolicy` 位，然后 next() 原样放行，不参与决策。 */
 function probeRequestError(ctx: Context, sink: { policy: unknown }[]): void {
+  // type-escape: 要挂一个排在插件之后的观察者，得直接调 ctx.on；真 Context 的重载在这里用不上，只按本探测用到的那一位收窄。
   const scoped = ctx as unknown as {
     on: (
       event: string,

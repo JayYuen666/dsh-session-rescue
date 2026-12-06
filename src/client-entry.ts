@@ -362,7 +362,7 @@ export const rescueState: RescueStateStore = {
           try {
             listener();
           } catch {
-            // 订阅者是 React 的 schedule 回调，它的失败已由它自己的渲染边界处理，
+            // gates-allow: 订阅者是 React 的 schedule 回调，它的失败已由它自己的渲染边界处理，
             // 这里只负责不让它掀掉整轮通知与下一跳。
           }
         }
@@ -627,7 +627,7 @@ export function createActions(
     try {
       workspaceOf()?.openSession(childId);
     } catch {
-      // 切不过去只是少一次导航；fork 与发送照常继续。
+      // gates-allow: 切不过去只是少一次导航；fork 与发送照常继续。
     }
     try {
       return await sessions.using(childId, { source: SESSION_RESCUE_SOURCE }, async (reference) => {
@@ -743,6 +743,7 @@ function RescueEditor(props: EditorProps): ReactNode {
         setSaveError(errText(result, t));
       }
     } catch (error) {
+      // gates-allow: 失败已经显示在卡片上；事件回调没有可返回的结果
       setBusy(false);
       setSaveError(error instanceof Error ? error.message : String(error));
     }
@@ -2340,7 +2341,7 @@ function RescueSettingsForm(props: SettingsCardProps): ReactNode {
     try {
       failure = await commitTouched(props, touched, excludesDraft, value, props.revision());
     } catch (error) {
-      // 写通道本身抛错（远端 reject / scope 已失效）：同样必须可见。
+      // gates-allow: 写通道本身抛错（远端 reject / scope 已失效）：同样必须可见。
       failure = t("saveFailed", {
         detail: String(error instanceof Error ? error.message : error),
       });
@@ -2468,7 +2469,7 @@ export function RescuePanelSection(props: {
           setBody(next);
         }
       } catch {
-        // 侧栏小节允许静默缺席：读不到就不画。
+        // gates-allow: 侧栏小节允许静默缺席：读不到就不画。
       }
     };
     void load();
@@ -2603,7 +2604,7 @@ export function notifyHostConnected(ctx: ClientCtx): void {
       try {
         await rescueState.reader?.resume();
       } catch {
-        // 读取接口不可达时降级：host 定时器照旧，仅丢失暂停恢复优化。
+        // gates-allow: 读取接口不可达时降级：host 定时器照旧，仅丢失暂停恢复优化。
       }
     })();
   });

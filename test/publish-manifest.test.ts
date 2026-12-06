@@ -237,6 +237,7 @@ const SOURCE_SUFFIX = /\.tsx?$/u;
  * @returns manifest 本体与 `files` 展开后的集合（含发布器无条件附带的件）
  */
 async function readSurface(): Promise<{ manifest: Manifest; shipped: Set<string> }> {
+  // type-escape: package.json 是文本，JSON.parse 给的是 any；发布清单的判据要在收窄后的 manifest 上跑，形状写错会当场红。
   const manifest = JSON.parse(
     await readFile(path.join(pkgDir, "package.json"), "utf8"),
   ) as unknown as Manifest;
@@ -601,6 +602,8 @@ describe("注释与文档没有内部指涉", () => {
 /** README 与 CHANGELOG 都随包发布；它们的版本声明必须从 manifest 当场读，不能另抄一份。 */
 const DOC_FILES = [README_EN, README_ZH] as const;
 const CHANGELOG_FILE = "CHANGELOG.md";
+/** 版本标题：`## <三段版本号>`，允许预发布后缀；`## Unreleased` 不算发版条目。 */
+const VERSION_HEADING = /^## \d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u;
 
 /**
  * 解 shields 徽章里的 dsh 段：`^` 编成 `%5E`，单连字符编成 `--`，空格编成 `%20`。
@@ -639,9 +642,11 @@ describe("文档与版本同源", () => {
       throw new Error("package.json 缺 version");
     }
     const changelog = await readText(CHANGELOG_FILE);
+    // 只认版本标题：`## Unreleased` 是尚未发版那一批的落点，其余九仓的同一条断言也按「三段版本号」取顶部，
+    // 逐字比较整份 `## ` 标题会把「还没有发版条目」读成「版本落后」。
     const headings = changelog
       .split("\n")
-      .filter((line) => line.startsWith("## "))
+      .filter((line) => VERSION_HEADING.test(line))
       .map((line) => line.slice(3).trim());
 
     expect(headings.length, "CHANGELOG 没有任何版本条目").toBeGreaterThan(0);

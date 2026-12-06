@@ -128,6 +128,7 @@ describe("onFailure 调度决策", () => {
     assert.equal(empty.action, "skip");
     assert.equal(empty.reason, "invalid-session");
     // 运行时守卫：非字符串 sessionId 被拒绝（类型系统外注入）
+    // type-escape: 要伪造类型系统外注入的非法 sessionId（数字 42）以触达运行期守卫；不逃逸就造不出这个负例。
     const wrongType = scheduler.onFailure({ ...base, sessionId: 42 as unknown as string });
     assert.equal(wrongType.action, "skip");
     assert.equal(wrongType.reason, "invalid-session");

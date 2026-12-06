@@ -74,7 +74,10 @@ jobs:
           node-version: 24.22.3
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm run check
+      # 干净检出没有 .gates/assembly.json：装配冒烟只能在本机 record --live 取证，所以发布前跑
+      # CI 形状；覆盖率判据不依赖宿主，紧跟一条 --only coverage 单独把关。
+      - run: pnpm run check:ci
+      - run: node scripts/gates.mjs run --only coverage
       # 产物在这里打包：install 已经跑过 prepare（三次构建在 prepare 里跑完），pack 只归档，
       # 所以这枚 tarball 与「publish job 内 install + publish 目录」那条旧路产出的是同一份出货内容。
       - name: 打包发布产物

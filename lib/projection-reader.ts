@@ -52,6 +52,7 @@ export async function mountFactsReader(
         try {
           await disposed;
         } catch (error: unknown) {
+          // gates-allow: 宿主卸载后的释放失败只说明注册已撤销；后台链没有调用方等返回值
           console.warn(
             `[session-rescue] sessionProjections handle dispose failed (registration already released): ${
               error instanceof Error ? error.message : String(error)
