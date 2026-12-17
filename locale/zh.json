@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "会话自动接续",
-    "description": "提供方瞬时失败后自动续跑、输出被截断时自动继续、待办未闭合时自动补跑。",
+    "description": "提供方瞬时失败后自动续跑、输出被截断时自动继续、待办未闭合时自动补跑。已并入 @jayyuen66/dsh-sentinel 的救援段。",
     "detail": "docs/DETAIL.zh.md"
   }
 }

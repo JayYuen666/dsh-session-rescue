@@ -75,11 +75,15 @@ async function boot(sequence: readonly MockLlmBehavior[]): Promise<Rig> {
     ctx.provide("sessionQuery", {
       observeSession: async (sessionId: string) => {
         const agents = ctx?.get("agents") as
-          | { get: (id: string) => { session: { snapshotEvents: () => unknown[] } } | undefined }
+          | {
+              get: (
+                id: string,
+              ) => { session: { readEvents: () => Promise<unknown[]> } } | undefined;
+            }
           | undefined;
         const target = agents?.get(sessionId);
         return {
-          events: target?.session.snapshotEvents() ?? [],
+          data: { readEvents: async () => (await target?.session.readEvents()) ?? [] },
           [Symbol.dispose]: (): void => {
             /* 替身无资源可释放 */
           },
@@ -122,7 +126,7 @@ async function boot(sequence: readonly MockLlmBehavior[]): Promise<Rig> {
     const turnEnds: { turn: number | undefined; reasonKind: string | undefined }[] = [];
     // 终态从 `session/event` 上读（官方 goal-round-driver 也用这一位）：
     // `turn/end` 的 reason.kind 是唯一权威来源，不猜宿主的事件顺序，也不碰
-    // `session.snapshotEvents()`（官方已标 @deprecated，新调用是禁的）。
+    // `session.readEvents()`（官方已标 @deprecated，新调用是禁的）。
     ctx.on("session/event", (_session: unknown, event: unknown) => {
       const record = event as {
         type?: string;

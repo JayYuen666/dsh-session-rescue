@@ -24,7 +24,7 @@ interface MockAgent {
   options?: { provider?: string } | null;
   status?: string;
   inbox?: { nextTurn?: unknown[]; nextStep?: unknown[] };
-  session: { id: string; snapshotEvents: () => unknown[]; evs?: unknown[] };
+  session: { id: string; readEvents: () => unknown[]; evs?: unknown[] };
   followup: (message: unknown) => void;
   followupCalls: unknown[];
 }
@@ -131,7 +131,7 @@ function createCtx(): MockCtx {
         const agent = ctx.agentsService.byId.get(sessionId);
         const evs = agent?.session.evs ?? [];
         return {
-          events: evs,
+          data: { readEvents: async () => evs },
           [Symbol.dispose]: (): void => {
             /* 测试替身无资源可释放 */
           },
@@ -196,7 +196,7 @@ function makeAgent(ctx: MockCtx, id = "s1"): MockAgent {
     options: { provider: "tokenrouter" },
     status: "idle",
     inbox: { nextTurn: [], nextStep: [] },
-    session: { id, snapshotEvents: () => evs, evs },
+    session: { id, readEvents: () => evs, evs },
     followup(message) {
       agent.followupCalls.push(message);
     },

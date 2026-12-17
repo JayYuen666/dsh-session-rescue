@@ -3,7 +3,7 @@
 // fast-check 每次跑用一枚随机种子，失败时它会把那枚种子打进报错。没有这个入口，那串数字只能
 // 靠人肉重跑撞运气；有了它，`SEED=<数字> pnpm test:property` 就能把随机层钉回同一条序列。
 // 不给 SEED（默认）时什么都不做，保持随机——随机层的目的本来就是覆盖人没想到的形状。
-import fc from "fast-check";
+import { configureGlobal as fcConfigureGlobal } from "fast-check";
 
 /**
  * 把 SEED 钉进 fast-check 的全局配置。
@@ -33,7 +33,7 @@ export function applySeed(raw: string | undefined): void {
       `SEED 超出 fast-check 实际采用的 32 位宽度，收到 ${JSON.stringify(raw)}（有效上界 4294967295）`,
     );
   }
-  fc.configureGlobal({ seed });
+  fcConfigureGlobal({ seed });
 }
 
 applySeed(process.env["SEED"]);

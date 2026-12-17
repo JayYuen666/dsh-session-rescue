@@ -59,7 +59,9 @@ const FIXTURE_HOST_JS = path.join(FIXTURE_PKG, "host.js");
 // 只说「找不到模块」，读的人还得先猜是哪一份；exports 条件变化时同理。
 /** 冲刷微任务：异步处理器在 emit 后的微任务里完成调度，断言/ tick 前先给它们跑完。 */
 async function flush(): Promise<void> {
-  for (let i = 0; i < 12; i += 1) {
+  // 官方 observation.data.readEvents() 在 observeSession 之外多一层异步读取；
+  // 12 拍会在处理链走完前收手，给足微任务窗口再断言。
+  for (let i = 0; i < 40; i += 1) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- 逐轮冲刷微任务
     await Promise.resolve();
   }
@@ -126,7 +128,7 @@ interface Mount {
     session: {
       id: string;
       evs: unknown[];
-      snapshotEvents: () => unknown[];
+      readEvents: () => Promise<unknown[]>;
       header: { cwd: string };
     };
     followup: (message: unknown) => void;
@@ -173,7 +175,7 @@ async function mount(
     session: {
       id: "s1",
       evs,
-      snapshotEvents: () => evs,
+      readEvents: async () => evs,
       header: { cwd: "/work/demo" },
     },
     followup(message: unknown) {
@@ -233,7 +235,7 @@ async function mount(
         observeSession: async (sessionId: string) => {
           const target = agentsStore.get(sessionId);
           return {
-            events: target?.session.evs ?? [],
+            data: { readEvents: async () => target?.session.evs ?? [] },
             [Symbol.dispose]: (): void => {
               /* 替身无资源可释放 */
             },

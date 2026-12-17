@@ -86,11 +86,11 @@ async function bootInto(ctx: Context, server: MockLlmServer): Promise<void> {
   ctx.provide("sessionQuery", {
     observeSession: async (sessionId: string) => {
       const agents = ctx.get("agents") as
-        | { get: (id: string) => { session: { snapshotEvents: () => unknown[] } } | undefined }
+        | { get: (id: string) => { session: { readEvents: () => Promise<unknown[]> } } | undefined }
         | undefined;
       const target = agents?.get(sessionId);
       return {
-        events: target?.session.snapshotEvents() ?? [],
+        data: { readEvents: async () => (await target?.session.readEvents()) ?? [] },
         [Symbol.dispose]: (): void => {
           /* 替身无资源可释放 */
         },

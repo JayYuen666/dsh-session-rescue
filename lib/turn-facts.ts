@@ -319,7 +319,7 @@ export const rescueFactsProjection = {
   // 不需要：判定全由事件流自身推出（事件自带绝对 seq，不靠前缀长度定位）。
   //
   // 继承前缀（fork 从父会话带过来的那一段）刻意与子会话自己的事件同等对待，因为回退扫描
-  // 那条路读的是 `snapshotEvents()` 全量，它同样分不出边界——若这里按前缀长度把继承段
+  // 那条路读的是观察接口交付的完整事件流，它同样分不出边界——若这里按前缀长度把继承段
   // 裁掉，投影与扫描就会对同一份日志给出不同答案，而裁决这条冲突的判据本来就不存在。
   init: (_header: SessionHeader, _inherited: SessionLogOffset): RescueFacts => ({
     end: null,

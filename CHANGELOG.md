@@ -4,6 +4,14 @@
 [语义化版本](https://semver.org/lang/zh-CN/)。这里的偏离是刻意的：版本标题不写发布日期，
 各版发布时间以 npm registry 为准（`npm view <包名> time` 取得到）。
 
+## 0.1.22
+
+### 退役
+
+本包已并入 [`@jayyuen66/dsh-sentinel`](https://www.npmjs.com/package/@jayyuen66/dsh-sentinel)，成为它的救援段。
+本版没有运行期改动：只加 README 顶部横幅、跟上一句 locale 描述、抬一格版本号。
+新装请直接装 sentinel；已装本包的机器按 README 横幅里那三步换过去。
+
 ## 0.1.21
 
 ### alpha.4 宿主适配
