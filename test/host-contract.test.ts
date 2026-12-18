@@ -45,7 +45,7 @@ interface MockAgent {
   inbox?: { nextTurn?: unknown[]; nextStep?: unknown[] };
   session: {
     id: string;
-    snapshotEvents: () => unknown[];
+    readEvents: () => unknown[];
     evs?: unknown[];
     /** lesson-loop 的 project 由 cwd 推导（report/pass 必须同源，见 pass 用例）。 */
     header?: { cwd?: unknown };
@@ -286,7 +286,7 @@ function createCtx(
       const agent = agentsService.byId.get(sessionId);
       const evs = agent?.session.evs ?? [];
       return {
-        events: evs,
+        data: { readEvents: async () => evs },
         [Symbol.dispose]: (): void => {
           /* 测试替身无资源可释放 */
         },
@@ -434,7 +434,7 @@ function makeAgent(id: string, provider?: string, events: unknown[] = []): MockA
     options: provider === undefined ? {} : { provider },
     status: "idle",
     inbox: { nextTurn: [], nextStep: [] },
-    session: { id, snapshotEvents: () => events, evs: events },
+    session: { id, readEvents: () => events, evs: events },
     followup(msg) {
       followupCalls.push(msg);
     },
@@ -1678,7 +1678,7 @@ async function fireLatest(ctx: MockCtx): Promise<void> {
 }
 
 describe("事件流与 inbox 的坏形状（逐项守卫，不抛错也不误发）", () => {
-  it("snapshotEvents 非函数 / 返回非数组 → readEvents 空表（三类注入一律不判）", async () => {
+  it("readEvents 非函数 / 返回非数组 → readEvents 空表（三类注入一律不判）", async () => {
     const ctx = createCtx();
     applyPlugin(ctx);
     const noReader = register(ctx, withSession(makeAgent("no-reader", "x"), { id: "no-reader" }));
@@ -1686,7 +1686,7 @@ describe("事件流与 inbox 的坏形状（逐项守卫，不抛错也不误发
       ctx,
       withSession(makeAgent("bad-return", "x"), {
         id: "bad-return",
-        snapshotEvents: () => "not-an-array",
+        evs: "not-an-array",
       }),
     );
     await ctx.fire(AGENT_STATUS_EVENT, { agent: noReader, status: "idle" });
@@ -1702,7 +1702,7 @@ describe("事件流与 inbox 的坏形状（逐项守卫，不抛错也不误发
       ctx,
       withSession(makeAgent("weird-sid", "x"), {
         id: 42,
-        snapshotEvents: () => [
+        readEvents: () => [
           {
             type: "turn/end",
             seq: 1,
@@ -2208,7 +2208,7 @@ function completedEvents(turn: number): unknown[] {
   ];
 }
 
-/** 就地替换会话事件流（makeAgent 的 snapshotEvents 闭包读的是同一个数组）。 */
+/** 就地替换会话事件流（makeAgent 的 readEvents 闭包读的是同一个数组）。 */
 function setEvents(agent: MockAgent, events: unknown[]): void {
   const { evs } = agent.session;
   assert.ok(evs, "makeAgent 建的会话必带 evs 数组");

@@ -4,6 +4,30 @@
 [语义化版本](https://semver.org/lang/zh-CN/)。这里的偏离是刻意的：版本标题不写发布日期，
 各版发布时间以 npm registry 为准（`npm view <包名> time` 取得到）。
 
+## 0.1.22
+
+### 退役
+
+本包已并入 [`@jayyuen66/dsh-sentinel`](https://www.npmjs.com/package/@jayyuen66/dsh-sentinel)，成为它的救援段。
+新装请直接装 sentinel；已装本包的机器按 README 横幅里那三步换过去。
+
+### rc.3 宿主适配
+
+本版同时跟随 dsh `0.3.0-rc.3` 宿主线，并把 shared 下限经根 catalog 抬到 `^0.3.6`。
+
+### Changed
+
+- **宿主契约整组抬到 0.3.0-rc.3。** `engines.dsh` 与各 `@deepseek-ai/dsh-*` peer 窗口改为 `^0.3.0-rc.3`，开发钉版同步 `0.3.0-rc.3`；cordis / schemastery 随宿主族到 `4.2.1` / `3.20.1`，`fast-check` 到 `5.0.0`。两份 README 的徽章、宿主窗口与 shared 下限改为 `^0.3.6`。
+- **会话事件改读 `observation.data.readEvents()`。** `SessionEventsLike` 去掉 `snapshotEvents`；`readEvents` 改为 `await observation.data.readEvents()`，在 `finally` 中释放 observation，并按数组与 record 过滤事件。
+- **投影读口只接受 handle。** `lib/projection-reader.ts` 删除旧 disposer 与注册表级 `stateOf(session, key)` 兼容，改用 shared 的 `isProjectionHandle`；`stateOf(session)` 读回合事实，`dispose()` 释放，注册失败仍按原 fail-fast 抛出。
+- **开发依赖补 `@deepseek-ai/dsh-working-directory-context`。** 供 `dsh-agent-loop-testkit` 使用；`pnpm-workspace.yaml` 的 override 与锁文件同步。
+- **CI tarball 探针改用 `probe-install.mjs`。** 新增由伞根投影的 `probe-install.mjs`；CI 在一次性目录写 `.probe-install-ok` 后以 `npm ci` 按锁文件 integrity 安装 tarball，`tsconfig.build-scripts.json` 收入该文件。
+- **配置接上 shared。** `oxfmt.config.ts` 改用 shared 的 `definePackageOxfmtConfig()`；两份 README 顶部加并入 sentinel 横幅，中英文 locale 描述补一句「已并入 @jayyuen66/dsh-sentinel 的救援段」。
+
+#### Tests
+
+- 投影读口、宿主契约、集成与属性测试同步到 `data.readEvents()` 与 handle-only 协议，属性测试适配 `fast-check` 5.0.0。
+
 ## 0.1.21
 
 ### alpha.4 宿主适配

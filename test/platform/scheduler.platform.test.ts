@@ -3,7 +3,7 @@
 // 期望值全部来自 lib/resume-scheduler.ts 头注与字段注释写明的契约，不从实现派生。
 import { describe, it } from "vitest";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import { assert as fcAssert, integer as fcInteger, property as fcProperty } from "fast-check";
 
 import { MAX_SESSIONS, ResumeScheduler } from "../../lib/resume-scheduler.ts";
 import type { PendingRecord } from "../../lib/resume-scheduler.ts";
@@ -49,11 +49,11 @@ function addSuspendedSession(scheduler: ResumeScheduler, sessionId: string): voi
 }
 
 describe("非单调时钟下的冷却方向", () => {
-  it("时钟回拨只会延长等待（skip），绝不立刻重发——保守方向", () => {
-    fc.assert(
-      fc.property(
-        fc.integer({ min: 0, max: 2_000_000 }),
-        fc.integer({ min: 1, max: 60_000 }),
+  it("时钟回拨只会延长等待（skip），绝不立刻重发——保守方向", async () => {
+    await fcAssert(
+      fcProperty(
+        fcInteger({ min: 0, max: 2_000_000 }),
+        fcInteger({ min: 1, max: 60_000 }),
         (firedAt, cooldownMs) => {
           let clock = firedAt;
           const scheduler = new ResumeScheduler({ now: () => clock });

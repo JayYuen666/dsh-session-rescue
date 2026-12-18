@@ -9,7 +9,17 @@
 // 计数），不重算每一条决策的 reason——把实现照抄一遍的模型只会永远通过。
 import { describe, it } from "vitest";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import {
+  type Arbitrary as FcArbitrary,
+  array as fcArray,
+  assert as fcAssert,
+  constant as fcConstant,
+  constantFrom as fcConstantFrom,
+  integer as fcInteger,
+  oneof as fcOneof,
+  property as fcProperty,
+  record as fcRecord,
+} from "fast-check";
 import { ResumeScheduler, MAX_SESSIONS } from "../../lib/resume-scheduler.ts";
 import type {
   FailureDecision,
@@ -506,61 +516,61 @@ function dispatchCmd(run: Run, cmd: Cmd): void {
   loose(run, cmd);
 }
 
-const sessionArbitrary = fc.integer({ min: 0, max: SESSION_COUNT - 1 });
-const failureCmdArbitrary = fc.record({
-  op: fc.constant("failure" as const),
+const sessionArbitrary = fcInteger({ min: 0, max: SESSION_COUNT - 1 });
+const failureCmdArbitrary = fcRecord({
+  op: fcConstant("failure" as const),
   session: sessionArbitrary,
-  kind: fc.constantFrom(...KINDS),
-  turn: fc.integer({ min: 0, max: 40 }),
-  delayMs: fc.constantFrom(0, 1, 500, 10_000, 300_000),
-  cooldownMs: fc.constantFrom(0, 1, 5000, 120_000),
-  maxResumes: fc.integer({ min: 0, max: MAX_QUOTA_SEEN }),
-  chainDelayMs: fc.constantFrom(0, 0, 60_000),
+  kind: fcConstantFrom(...KINDS),
+  turn: fcInteger({ min: 0, max: 40 }),
+  delayMs: fcConstantFrom(0, 1, 500, 10_000, 300_000),
+  cooldownMs: fcConstantFrom(0, 1, 5000, 120_000),
+  maxResumes: fcInteger({ min: 0, max: MAX_QUOTA_SEEN }),
+  chainDelayMs: fcConstantFrom(0, 0, 60_000),
 });
-const attachCmdArbitrary = fc.record({
-  op: fc.constant("attach" as const),
-  session: sessionArbitrary,
-});
-const settleCmdArbitrary = fc.record({
-  op: fc.constant("settle" as const),
-  session: sessionArbitrary,
-  outcome: fc.constantFrom("fired" as const, "skipped" as const),
-});
-const cancelCmdArbitrary = fc.record({
-  op: fc.constant("cancel" as const),
+const attachCmdArbitrary = fcRecord({
+  op: fcConstant("attach" as const),
   session: sessionArbitrary,
 });
-const successCmdArbitrary = fc.record({
-  op: fc.constant("success" as const),
+const settleCmdArbitrary = fcRecord({
+  op: fcConstant("settle" as const),
+  session: sessionArbitrary,
+  outcome: fcConstantFrom("fired" as const, "skipped" as const),
+});
+const cancelCmdArbitrary = fcRecord({
+  op: fcConstant("cancel" as const),
   session: sessionArbitrary,
 });
-const todosCmdArbitrary = fc.record({
-  op: fc.constant("todosClosed" as const),
+const successCmdArbitrary = fcRecord({
+  op: fcConstant("success" as const),
   session: sessionArbitrary,
 });
-const noteTurnCmdArbitrary = fc.record({
-  op: fc.constant("noteTurn" as const),
-  session: sessionArbitrary,
-  turn: fc.integer({ min: 0, max: 60 }),
-});
-const suspendCmdArbitrary = fc.record({
-  op: fc.constant("suspend" as const),
+const todosCmdArbitrary = fcRecord({
+  op: fcConstant("todosClosed" as const),
   session: sessionArbitrary,
 });
-const restoreCmdArbitrary = fc.record({
-  op: fc.constant("restore" as const),
+const noteTurnCmdArbitrary = fcRecord({
+  op: fcConstant("noteTurn" as const),
+  session: sessionArbitrary,
+  turn: fcInteger({ min: 0, max: 60 }),
+});
+const suspendCmdArbitrary = fcRecord({
+  op: fcConstant("suspend" as const),
   session: sessionArbitrary,
 });
-const releaseCmdArbitrary = fc.record({
-  op: fc.constant("release" as const),
+const restoreCmdArbitrary = fcRecord({
+  op: fcConstant("restore" as const),
   session: sessionArbitrary,
 });
-const tickCmdArbitrary = fc.record({
-  op: fc.constant("tick" as const),
-  ms: fc.constantFrom(0, 1, 400, 6000, 200_000),
+const releaseCmdArbitrary = fcRecord({
+  op: fcConstant("release" as const),
+  session: sessionArbitrary,
+});
+const tickCmdArbitrary = fcRecord({
+  op: fcConstant("tick" as const),
+  ms: fcConstantFrom(0, 1, 400, 6000, 200_000),
 });
 
-const cmdArbitrary: fc.Arbitrary<Cmd> = fc.oneof(
+const cmdArbitrary: FcArbitrary<Cmd> = fcOneof(
   { weight: 6, arbitrary: failureCmdArbitrary },
   { weight: 3, arbitrary: attachCmdArbitrary },
   { weight: 2, arbitrary: settleCmdArbitrary },
@@ -599,19 +609,19 @@ function warmPastCapacity(): Cmd[] {
 }
 
 describe("调度器的状态机不变量（随机指令序列）", () => {
-  it("任意指令序列下，快照、配额、冷却与定时器配对始终自洽", () => {
+  it("任意指令序列下，快照、配额、冷却与定时器配对始终自洽", async () => {
     // `size: "max"` 是必需的：fast-check 默认按 baseSize 抽长度，`maxLength` 只是上界
     // （实测 400 的上界默认只到 12 条），冷却/配额/淘汰这些只在长序列里才交错的规则
     // 就永远碰不到——下面的 reached 断言正是为了把「碰不到」变成红灯。
-    const scriptArbitrary = fc.array(cmdArbitrary, {
+    const scriptArbitrary = fcArray(cmdArbitrary, {
       minLength: 1,
       maxLength: 400,
       size: "max",
     });
     const reached: Stats = { capacitySkips: 0, evictions: 0 };
     const warmup = warmPastCapacity();
-    fc.assert(
-      fc.property(scriptArbitrary, (cmds) => {
+    await fcAssert(
+      fcProperty(scriptArbitrary, (cmds) => {
         const run = makeRun(reached);
         for (const cmd of [...warmup, ...cmds]) {
           dispatchCmd(run, cmd);

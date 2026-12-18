@@ -12,7 +12,7 @@
   <a href="https://github.com/JayYuen666/dsh-session-rescue/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/JayYuen666/dsh-session-rescue/ci.yml?branch=main&style=flat-square&label=ci" alt="ci" /></a>
   <img src="https://img.shields.io/badge/license-MIT-4c1?style=flat-square" alt="MIT" />
   <img src="https://img.shields.io/badge/node-%3E%3D24.22.3-4c1?style=flat-square&logo=nodedotjs&logoColor=white" alt="node" />
-  <img src="https://img.shields.io/badge/dsh-%5E0.2.3--alpha.4-658EFF?style=flat-square" alt="dsh" />
+  <img src="https://img.shields.io/badge/dsh-%5E0.3.0--rc.3-658EFF?style=flat-square" alt="dsh" />
   <a href="https://github.com/deepseek-ai/deepseek-harness"><img src="https://img.shields.io/badge/powered_by_dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white" alt="powered by dsh" /></a>
 </p>
 
@@ -28,6 +28,11 @@
 </p>
 
 **一个 [dsh](https://github.com/deepseek-ai/deepseek-harness) 的插件：回合非正常收尾时的三类自动注入（瞬时失败续跑 / 截断续写 / 待办补跑）、请求级最后一级限流重试，以及输入框上方的接续 dock、回合尾部的操作行与设置卡。零模型工具、零自有 HTTP 路由。**
+
+> [!IMPORTANT]
+> 本包已并入 [`@jayyuen66/dsh-sentinel`](https://www.npmjs.com/package/@jayyuen66/dsh-sentinel)，成为它的救援段。新装请直接装 sentinel；本包仍然装得上，但不再接收功能改动。
+>
+> 换过去的顺序：装 sentinel → 从 profile 里移除本包 → 重启 dsh。
 
 ## <img src="https://api.iconify.design/lucide/shield.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> 它做什么
 
@@ -66,7 +71,7 @@ dsh plugin --profile web add @jayyuen66/dsh-session-rescue
 卸载：`dsh plugin --profile web remove @jayyuen66/dsh-session-rescue`。包在公共 npm 上，安装不需要凭据，也不需要 scoped-registry 配置。
 
 - **需要 Node.js `>=24.22.3`。** 本包仅 ESM；`engines.node` 是本包统一的发布下限；宿主能否启动仍由宿主自己的 `engines.node` 决定。
-- **需要宿主 `dsh` 在 `0.2.3-alpha.4` 这条宿主线上（含更晚的 `0.2.x`）。** 宿主装插件时读的是 `engines.dsh`（`^0.2.3-alpha.4`），而且它**单独决定**：那一支给出结论后不再读 `peerDependencies`。预发布版本参与范围比较（宿主按 `includePrerelease: true` 判）。`@deepseek-ai/dsh-*` 的 peer 写同一条窗口范围；精确钉版只在 `devDependencies` 里，那是编译期纪律，不参与装载判定。支持窗口是滚动的：本包在发布时把窗口内的每个已发布宿主版本逐版取证，窗口滚动后重新取证，不把这一句里的版本号当长期承诺。
+- **需要宿主 `dsh` 在 `0.3.0-rc.3` 这条宿主线上（含更晚的 `0.3.x`）。** 宿主装插件时读的是 `engines.dsh`（`^0.3.0-rc.3`），而且它**单独决定**：那一支给出结论后不再读 `peerDependencies`。预发布版本参与范围比较（宿主按 `includePrerelease: true` 判）。`@deepseek-ai/dsh-*` 的 peer 写同一条窗口范围；精确钉版只在 `devDependencies` 里，那是编译期纪律，不参与装载判定。支持窗口是滚动的：本包在发布时把窗口内的每个已发布宿主版本逐版取证，窗口滚动后重新取证，不把这一句里的版本号当长期承诺。
 - **`dependencies` 里没有任何 `@deepseek-ai/*`**（`test/publish-manifest.test.ts` 钉着）。按值导入的宿主包是必备 peer 并以同一钉版重复落在 `devDependencies`，打包器因此外部化而不是内联官方函数体；`prepare` 重建的产物不提交。
 - 装不上报 404 时先看 `dist-tags.latest`；更常见的是同组 `@jayyuen66/dsh-plugin-shared` 还没上 registry——`host.js` 与 `client.js` 都值导入它。
 
@@ -74,7 +79,7 @@ dsh plugin --profile web add @jayyuen66/dsh-session-rescue
 
 如果你的 profile 用 pnpm `overrides` 把 `@jayyuen66/dsh-plugin-shared` 钉在某个版本，那个钉住的值必须不低于本包声明的版本。钉得更低就会装到一份缺少本包运行期所导入名字的产物，宿主起来时报 `N entries did not activate` 加 `does not provide an export named ...`——包装得上、永远不生效，而各仓单仓 CI 看不见这一类。
 
-bundle 顺序也会决定这件事：alpha.3 起，多个 bundle 插入同名 `dsh-plugin-shared` 行时，由 `dsh.profile.bundles` 里最靠前且声明该依赖的 bundle 决定加载哪份。请让最终拿到的那份不低于本包声明的版本；混装新旧插件时先统一升级。 本版起的客户端样式表（`meta.stylesheets`）、`ProgressBar` 与保存回路的 `useInvalidFields.clear({ guard })` 需要 shared `0.3.4` 或更晚（九仓的 `scripts/gates.mjs` 从 0.3.4 才导出的 `./tool/gates` 取门禁引擎）；`^0.3.1` / `^0.3.2` 的范围只为兼容旧插件，发布与单仓 CI 请以 `0.3.4` 作为实际下限。
+bundle 顺序也会决定这件事：alpha.3 起，多个 bundle 插入同名 `dsh-plugin-shared` 行时，由 `dsh.profile.bundles` 里最靠前且声明该依赖的 bundle 决定加载哪份。请让最终拿到的那份不低于本包声明的版本；混装新旧插件时先统一升级。 本版起的客户端样式表（`meta.stylesheets`）、`ProgressBar` 与保存回路的 `useInvalidFields.clear({ guard })` 需要 shared `0.3.4` 或更晚（九仓的 `scripts/gates.mjs` 从 0.3.4 才导出的 `./tool/gates` 取门禁引擎）；`^0.3.1` / `^0.3.2` 的范围只为兼容旧插件；本包经伞根 catalog 声明 `^0.3.6`，发布与单仓 CI 请以 `0.3.6` 作为实际下限。
 
 ## <img src="https://api.iconify.design/lucide/circle-check.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> 确认它真的在工作
 
@@ -92,7 +97,7 @@ bundle 顺序也会决定这件事：alpha.3 起，多个 bundle 插入同名 `d
 - **不加 CLI 子命令。**
 - **不自渲染排队区**：官方 conversation 包已把队列 dock 挂上（逐行编辑 / 删除 / 插话），本包不重复列一份。
 - **host 半不写文件、不发外部请求**（见数据与隐私）。
-- 可选消费的类型：`lessonLoop` 总线（事实与 pass）、`sessionProjections`（快速回合事实）、goal 服务（触发时刻的接管判定）。缺席它们接续照常——只是回退全量日志扫描，goal 回合无人接管。
+- 可选消费的类型：`lessonLoop` 总线（事实与 pass）、`sessionProjections`（快速回合事实）、goal 服务（触发时刻的接管判定）。缺席它们接续照常——只是回退事件流扫描，goal 回合无人接管。
 
 ## <img src="https://api.iconify.design/lucide/plug.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> 在 dsh 里启用
 

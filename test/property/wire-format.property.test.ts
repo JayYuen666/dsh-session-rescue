@@ -3,7 +3,20 @@
 // 把整张表的原型换掉（`__proto__` 那条已在单测里钉过具体形状，这里跑随机形态）。
 import { describe, it } from "vitest";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import {
+  array as fcArray,
+  assert as fcAssert,
+  boolean as fcBoolean,
+  constant as fcConstant,
+  dictionary as fcDictionary,
+  integer as fcInteger,
+  jsonValue as fcJsonValue,
+  nat as fcNat,
+  oneof as fcOneof,
+  property as fcProperty,
+  record as fcRecord,
+  string as fcString,
+} from "fast-check";
 import { decideDockState, parseStateBody } from "../../lib/dock-state.ts";
 import type {
   DockActionSignals,
@@ -17,10 +30,10 @@ const BACKOFF_CEILING_MS = 30_000;
 const SLOW_POLL_MS = 5000;
 
 /** 任意 JSON 值（含深层对象/数组/null/字符串/数字/布尔）。 */
-const jsonArbitrary = fc.jsonValue();
+const jsonArbitrary = fcJsonValue();
 
 /** 会话表的一条 wire 行：四位全都可以是任意 JSON。 */
-const wireEntryArbitrary = fc.record(
+const wireEntryArbitrary = fcRecord(
   {
     count: jsonArbitrary,
     lastFireAt: jsonArbitrary,
@@ -33,11 +46,11 @@ const wireEntryArbitrary = fc.record(
 /** 一张 wire 会话表：随机键 + 随机行，另加一枚显式 `__proto__` 键保证原型那条路必走。
  *  `size: "max"` 让 `maxKeys` 真的参与抽样——默认的 baseSize 只会给到个位数键，
  *  多条目降级、坏行混好行这些形态就碰不到。 */
-const wireSessionsArbitrary = fc.oneof(
-  fc.dictionary(fc.string(), wireEntryArbitrary, { maxKeys: 6, size: "max" }),
-  fc.dictionary(fc.string(), jsonArbitrary, { maxKeys: 6, size: "max" }),
+const wireSessionsArbitrary = fcOneof(
+  fcDictionary(fcString(), wireEntryArbitrary, { maxKeys: 6, size: "max" }),
+  fcDictionary(fcString(), jsonArbitrary, { maxKeys: 6, size: "max" }),
   // 计算键才写成自有属性；`__proto__: {...}` 只是设原型（= 空表），那条路必走不到。
-  fc.constant({ ["__proto__"]: { count: 1, pending: null } }),
+  fcConstant({ ["__proto__"]: { count: 1, pending: null } }),
 );
 
 const NO_ACTIONS: DockActionSignals = {
@@ -84,14 +97,14 @@ function assertEntryShape(entry: RescueSessionState): void {
 }
 
 describe("/state 载荷解析（任意 JSON）", () => {
-  it("全性：任意输入要么 null、要么一份形状完好的快照，且绝不抛", () => {
-    const bodyArbitrary = fc.record(
+  it("全性：任意输入要么 null、要么一份形状完好的快照，且绝不抛", async () => {
+    const bodyArbitrary = fcRecord(
       { ok: jsonArbitrary, sessions: jsonArbitrary },
       { requiredKeys: [] },
     );
-    const inputArbitrary = fc.oneof(jsonArbitrary, bodyArbitrary, fc.array(jsonArbitrary));
-    fc.assert(
-      fc.property(inputArbitrary, (raw) => {
+    const inputArbitrary = fcOneof(jsonArbitrary, bodyArbitrary, fcArray(jsonArbitrary));
+    await fcAssert(
+      fcProperty(inputArbitrary, (raw) => {
         const parsed = parseStateBody(raw as never);
         if (parsed === null) {
           return;
@@ -106,11 +119,11 @@ describe("/state 载荷解析（任意 JSON）", () => {
     );
   });
 
-  it("原型污染防线：任意表形下 sessions 的原型都是 Object.prototype", () => {
+  it("原型污染防线：任意表形下 sessions 的原型都是 Object.prototype", async () => {
     // 恶意/畸形载荷里 `"__proto__": {...}` 是真实会遇到的形状（日志聚合、别家插件写的
     // 中间层）。按条目构造表就碰不到原型 setter——这条随机跑的是「换 N 种坏值都不破」。
-    fc.assert(
-      fc.property(wireSessionsArbitrary, (sessions) => {
+    await fcAssert(
+      fcProperty(wireSessionsArbitrary, (sessions) => {
         const table = parseWireSessions(sessions)?.sessions;
         if (table === undefined) {
           return;
@@ -121,10 +134,10 @@ describe("/state 载荷解析（任意 JSON）", () => {
     );
   });
 
-  it("计数降级：非数字落回 0，但不被擅自取整", () => {
+  it("计数降级：非数字落回 0，但不被擅自取整", async () => {
     let rowsSeen = 0;
-    fc.assert(
-      fc.property(wireSessionsArbitrary, (sessions) => {
+    await fcAssert(
+      fcProperty(wireSessionsArbitrary, (sessions) => {
         const parsed = parseWireSessions(sessions);
         const entries = Object.values(parsed?.sessions ?? {});
         rowsSeen += entries.length;
@@ -169,7 +182,7 @@ describe("/state 载荷解析（任意 JSON）", () => {
       assert.ok(parsed !== null, "外形合法的载荷必须解析成功");
       assert.equal(parsed.sessions?.["s1"]?.count, good, `count=${label} 不该被改动`);
     }
-    // 同样的定向输入要给 lastFireAt 与 pending 的数值位：`fc.jsonValue()` 造不出
+    // 同样的定向输入要给 lastFireAt 与 pending 的数值位：`fcJsonValue()` 造不出
     // NaN/Infinity（JSON 里没有这两个字面量），所以那两条 isFinite 断言只有从属性这边才
     // 有可证伪性——实测过：撤掉实现的守卫，随机形态 9 条全绿。
     const nonFinite: readonly (readonly [string, number])[] = [
@@ -196,15 +209,15 @@ describe("/state 载荷解析（任意 JSON）", () => {
 });
 
 describe("轮询档位与退避（数值）", () => {
-  it("退避随连跳单调不减、且有上限；0/1 跳都交回原档", () => {
-    const baseArbitrary = fc.integer({ min: 1, max: BACKOFF_CEILING_MS });
-    const streaksArbitrary = fc.array(fc.integer({ min: 0, max: 40 }), {
+  it("退避随连跳单调不减、且有上限；0/1 跳都交回原档", async () => {
+    const baseArbitrary = fcInteger({ min: 1, max: BACKOFF_CEILING_MS });
+    const streaksArbitrary = fcArray(fcInteger({ min: 0, max: 40 }), {
       minLength: 2,
       maxLength: 12,
       size: "max",
     });
-    fc.assert(
-      fc.property(baseArbitrary, streaksArbitrary, (base, streaksRaw) => {
+    await fcAssert(
+      fcProperty(baseArbitrary, streaksArbitrary, (base, streaksRaw) => {
         // 单调性是对**连跳数**说的，不是对调用到达顺序说的：先升序再比。
         const streaks = [0, 1, ...streaksRaw].toSorted((left, right) => left - right);
         let previous = backoffMs(base, streaks[0] ?? 0);
@@ -229,13 +242,13 @@ describe("轮询档位与退避（数值）", () => {
     assert.equal(backoffMs(31_000, 9), BACKOFF_CEILING_MS);
   });
 
-  it("快照里没有 pending 就永远是慢档", () => {
-    const rowArbitrary = fc.record(
-      { count: fc.nat({ max: 5 }), lastFireAt: fc.nat(), pending: fc.constant(null) },
+  it("快照里没有 pending 就永远是慢档", async () => {
+    const rowArbitrary = fcRecord(
+      { count: fcNat({ max: 5 }), lastFireAt: fcNat(), pending: fcConstant(null) },
       { requiredKeys: ["count", "lastFireAt", "pending"] },
     );
-    fc.assert(
-      fc.property(fc.array(rowArbitrary, { maxLength: 5, size: "max" }), (entries) => {
+    await fcAssert(
+      fcProperty(fcArray(rowArbitrary, { maxLength: 5, size: "max" }), (entries) => {
         const wire: Record<string, unknown> = {};
         for (const [index, entry] of entries.entries()) {
           wire[`s${String(index)}`] = entry;
@@ -252,16 +265,16 @@ describe("轮询档位与退避（数值）", () => {
 });
 
 describe("dock 渲染决策（信号组合）", () => {
-  it("hasContent 恰等于「有区块要渲染」；toggle=unknown 恰等于「快照不在场」", () => {
-    const flagsArbitrary = fc.array(fc.boolean(), { minLength: 2, maxLength: 2 });
+  it("hasContent 恰等于「有区块要渲染」；toggle=unknown 恰等于「快照不在场」", async () => {
+    const flagsArbitrary = fcArray(fcBoolean(), { minLength: 2, maxLength: 2 });
     /** 三种快照形态各自被抽到的次数：漏抽一支，那一支的判据就没有实际校验。 */
     const seen = { absent: 0, empty: 0, pending: 0 };
-    const rescueArbitrary = fc.oneof(
-      fc.constant(null),
-      fc.constant({ ok: true } as const),
+    const rescueArbitrary = fcOneof(
+      fcConstant(null),
+      fcConstant({ ok: true } as const),
       // 带 pending 的快照：pending 那一项的「容器必须显形」只有这种形态到得了
       // （pending 依附于会话行，快照不在场时 pending 恒 null）。
-      fc.constant({
+      fcConstant({
         ok: true,
         sessions: {
           s1: {
@@ -272,8 +285,8 @@ describe("dock 渲染决策（信号组合）", () => {
         },
       } as const),
     );
-    fc.assert(
-      fc.property(flagsArbitrary, rescueArbitrary, (flags, rescue) => {
+    await fcAssert(
+      fcProperty(flagsArbitrary, rescueArbitrary, (flags, rescue) => {
         const actions = actionsOf(flags);
         const decision = decideDockState(actions, rescue, "s1");
         const withPending = rescue !== null && "sessions" in rescue;

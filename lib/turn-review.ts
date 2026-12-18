@@ -16,7 +16,7 @@
  * 所有字段读取都是防御式的：缺字段/坏载荷只降级为"无从判断"，绝不抛错——
  * 本模块运行在事件热路径上。
  *
- * 入参是宿主 `snapshotEvents()` 返回的**原始**只读数组：签名若要 `ReviewEvent[]`，
+ * 入参是官方观察接口交付的**原始**只读事件数组：签名若要 `ReviewEvent[]`，
  * 调用方必须先把整份会话日志逐条投影复制一遍——每个回合统一处理
  * 一次 O(n)，一个会话累计 O(n²)。这里直接在宿主数组上就地扫，零分配。
  */
@@ -203,7 +203,7 @@ function scanScheduleDriven(
 }
 
 /**
- * 复盘最后一个回合。events 为宿主 snapshotEvents() 的原始产物（按 seq 升序的
+ * 复盘最后一个回合。events 为官方观察接口交付的原始事件（按 seq 升序的
  * 完整日志）；本函数只就地扫，不复制、不改写。
  */
 export function reviewLastTurn(events: readonly unknown[] | undefined | null): TurnReview {

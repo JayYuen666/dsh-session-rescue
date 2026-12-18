@@ -29,7 +29,7 @@
 //   - 严禁自定义会话事件（持久化读取白名单会拒绝加载），状态只走官方 Typert Remote。
 //   - 三类判定的会话日志读法：主路径是 `ctx.sessionProjections` 上注册的回合事实
 //     投影（lib/turn-facts.ts，`stateOf` 同步水位读）；注册表缺席/迟到、opener 被窗口
-//     淘汰、或最后一条 turn/end 对不上它的 start 时，回退 `snapshotEvents()` 全量扫描。
+//     淘汰、或最后一条 turn/end 对不上它的 start 时，回退官方观察接口交付的事件流扫描。
 //     两条读法逐项同解，等价用例见 test/turn-facts.test.ts。
 //   - 设置面是**隐式注册**的：命名空间 = profile 条目 id（`session-rescue`，
 //     见 cordis.patch.yml），可编辑项由导出 `Config` 上的 `.volatile()` 决定，内置默认
@@ -63,7 +63,7 @@ import type { Context, Events, Fiber, Volatile } from "@deepseek-ai/cordis";
 // 结构类型全部钉回官方声明：`Agent`/`Inbox` 出自 @deepseek-ai/dsh-agent（安装态
 // lib/types/runtime-types.d.ts，Agent 的成员由 `declare module './types.ts'` 增强挂上：
 // options、session、inbox、status、followup），`Session` 出自
-// @deepseek-ai/dsh-session（lib/types/index.d.ts：id、header、snapshotEvents）。
+// @deepseek-ai/dsh-session（lib/types/index.d.ts：id、header）。
 // 这两个包都只是类型依赖（type-only + 一处 dsh-brand 值导入，见文件头）。
 import type { Agent, AgentRegistry, Inbox } from "@deepseek-ai/dsh-agent";
 import type { Session, SessionEvent, SessionId } from "@deepseek-ai/dsh-session";
@@ -282,12 +282,11 @@ const MAX_TRANSIENT_PASS_PENDING = 64;
 /**
  * 会话事件流的本插件读取接口：**官方 `Session` 的成员投影**
  * （@deepseek-ai/dsh-session 安装态 `lib/types/index.d.ts`：`get id(): SessionId`、
- * `readonly header: SessionHeader`、
- * `snapshotEvents(fromSeq?: SessionLogOffset, toSeqExclusive?: SessionLogOffset): readonly SessionEvent[]`）。
- * 三个成员的形状一位都不再本地复述——官方换形状就编译不过。
+ * `readonly header: SessionHeader`）。
+ * 成员的形状一位都不再本地复述——官方换形状就编译不过。
  *
- * `Session` 是**名义类**（`private log` 等私有字段让它按名义比较），所以只 `Pick` 成员、
- * 绝不取整类：整类当作类型会把任何非宿主 `new` 的对象在编译期拒掉，而本包读它只要这三个成员
+ * `Session` 是**名义类**（`private log` 字段让它按名义比较），所以只 `Pick` 成员、
+ * 绝不取整类：整类当作类型会把任何非宿主 `new` 的对象在编译期拒掉，而本包读它只要这些成员
  * （quality-gate/host.ts 同形）。
  *
  * - `id` 保持**必选**（与官方一致）：本插件把调度器、每会话开关、请求级重试计数、
@@ -295,21 +294,17 @@ const MAX_TRANSIENT_PASS_PENDING = 64;
  *   写成可缺失会在五处读取上各凭空长出一条宿主永不可能交付的兜底分支，而本包的
  *   100% 的分支覆盖阈值正好不收这种测不到的分支。
  *   类型品牌是**单向**的：`SessionId` 读出来当 string 用（Map/Set 键、日志插值）不受影响。
- * - `header` / `snapshotEvents` 官方都是必选成员（同文件还写明宿主自己
- *   new 的 Session 一定合成一份最小 header 故 `header` 恒在位），但这里收的是**跨进程
- *   边界送来的宿主对象**，在位与否只能运行时判（`hasEventReader` 的 typeof 守卫、
- *   `agent.session.header?.cwd`）。官方类型描述宿主**承诺**什么，守卫负责宿主**交付**什么。
+ * - `header` 官方是必选成员（同文件还写明宿主自己 new 的 Session 一定合成一份最小
+ *   header 故 `header` 恒在位），但这里收的是**跨进程边界送来的宿主对象**，在位与否只能
+ *   运行时判（`agent.session.header?.cwd`）。官方类型描述宿主**承诺**什么，守卫负责宿主
+ *   **交付**什么。
  *   `SessionHeader.cwd` 官方即 `readonly cwd?: string`（types.d.ts），读法不变。
  *
- * `snapshotEvents` 的返回就此绑成官方 `readonly SessionEvent[]`（那枚 `@deprecated`
- * "new calls are prohibited" 也一并进来，见 readEvents 里带理由的 lint 豁免）。
- * 它现在只服务**回退扫描**（主路径是 lib/turn-facts.ts 的投影读）；`readEvents` 的返回
- * 注解绑同一官方联合（观察 cut 就是这份类型），下游读取器仍按 `unknown` 逐字段守卫
- * （lib/turn-facts.ts 的 `typeOf` / `numIn` / `sourceKindOf`）：日志条目跨版本缺字段是
- * 真事，判据不能因为"类型说必存在"就省掉守卫。
+ * 事件正文经官方 `observation.data.readEvents()` 异步读取，返回 `readonly SessionEvent[]`；
+ * 下游读取器仍按 `unknown` 逐字段守卫：日志条目跨版本缺字段是真事，判据不能因为
+ * "类型说必存在"就省掉守卫。
  */
-export type SessionEventsLike = Pick<Session, "id"> &
-  Partial<Pick<Session, "header" | "snapshotEvents">>;
+export type SessionEventsLike = Pick<Session, "id"> & Partial<Pick<Session, "header">>;
 
 /**
  * agent/error 与 agent/status 载荷里本插件要用的 agent 面：**官方 `Agent` 的成员投影**
@@ -530,12 +525,12 @@ export interface RescueAgents {
 }
 
 /** 宿主 sessionQuery 服务的最小读取面（官方 @deepseek-ai/dsh-session-query）：
- *  observeSession 异步交回一份不可变事件 cut（Disposable）。本包只读 events 一位，
- *  用完即 dispose；projectionMode:"none" 不算投影（本包回退路径只要原始事件流）。
- *  events 元素绑官方 `SessionEvent` 联合（readEvents 的返回随之绑定），下游读取器
- *  仍按 unknown 逐字段守卫——类型说宿主承诺什么，守卫负责宿主交付什么。 */
+ *  observeSession 异步交回一份不可变事件 cut（Disposable），事件正文经
+ *  `observation.data.readEvents()` 读取；用完即 dispose；projectionMode:"none" 不算投影。 */
 interface SessionObservationLike {
-  readonly events: readonly SessionEvent[];
+  readonly data: {
+    readonly readEvents: () => Promise<readonly SessionEvent[]>;
+  };
   [Symbol.dispose]: () => void;
 }
 interface SessionQueryLike {
@@ -688,7 +683,7 @@ export interface LessonLoopReporter {
 async function readEvents(
   runtime: ApplyRuntime,
   session: SessionEventsLike | undefined,
-): Promise<readonly SessionEvent[]> {
+): Promise<readonly unknown[]> {
   const sessionQuery = runtime.svc.get("sessionQuery");
   const sessionId = fieldOf(session, "id");
   if (sessionQuery === undefined || typeof sessionId !== "string") {
@@ -696,11 +691,10 @@ async function readEvents(
   }
   try {
     const observation = await sessionQuery.observeSession(sessionId, { projectionMode: "none" });
-    try {
-      return observation.events;
-    } finally {
+    const events: unknown = await observation.data.readEvents().finally(() => {
       observation[Symbol.dispose]();
-    }
+    });
+    return Array.isArray(events) ? events.filter((event: unknown) => isRecord(event)) : [];
   } catch {
     return [];
   }

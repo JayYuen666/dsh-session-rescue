@@ -10,7 +10,7 @@ import { ReaskSeen } from "../lib/reask-host.ts";
 import { Context } from "@deepseek-ai/cordis";
 // 投影替身按读点现折会话事件流：真注册表逐事件增量折叠，同一串事件下与测试树的折叠入口
 // `foldEvents` 同值；它折的是生产那份 rescueFactsProjection 单元——替身与生产共用同一套 init/apply。
-import { RESCUE_FACTS_KEY, rescueFactsProjection } from "../lib/turn-facts.ts";
+import { rescueFactsProjection } from "../lib/turn-facts.ts";
 import { foldEvents } from "./turn-facts-fold.ts";
 import {
   applyRescue,
@@ -64,7 +64,7 @@ interface MockAgent {
   options?: { provider?: string } | null;
   status?: string;
   inbox?: { nextTurn?: unknown[]; nextStep?: unknown[] };
-  session: { id: string; snapshotEvents: () => unknown[]; evs?: unknown[] };
+  session: { id: string; readEvents: () => unknown[]; evs?: unknown[] };
   followup: (message: unknown) => void;
   followupCalls: unknown[];
   steer: (message: unknown) => void;
@@ -82,20 +82,21 @@ interface MockInjectCtx {
 }
 
 /**
- * `ctx.sessionProjections` 替身：`register` 收下单元，`stateOf` 按该会话当前的
- * `evs` 现折一份状态。真注册表是**增量**折叠，同一串事件下折叠结果与 `foldEvents`
- * 逐字同值（等价见 test/turn-facts.test.ts），故这里按读点现折即可。
+ * `ctx.sessionProjections` 替身：`register` 收下单元并交回 handle，`handle.stateOf`
+ * 按该会话当前的 `evs` 现折一份状态。真注册表是**增量**折叠，同一串事件下折叠结果与
+ * `foldEvents` 逐字同值（等价见 test/turn-facts.test.ts），故这里按读点现折即可。
  * `foldOverride` 让用例交出坏形状/不可采信的状态，用来钉回退扫描那一条支。
  */
 interface MockProjections {
   registered: unknown[];
-  /** 官方 `register` 交回的那条 disposer 被跑过的单元清单
-   *  （session-projection/lib/types/index.d.ts 的 `(): () => void`）。 */
+  /** handle.dispose 跑过的单元清单。 */
   disposed: unknown[];
-  reads: { session: unknown; key: string }[];
+  reads: { session: unknown }[];
   foldOverride: { value: ((evs: readonly unknown[]) => unknown) | undefined };
-  register: (definition: unknown) => () => void;
-  stateOf: (session: { evs: unknown[] }, key: string) => unknown;
+  register: (definition: unknown) => {
+    stateOf: (session: { evs: unknown[] }) => unknown;
+    dispose: () => void;
+  };
 }
 
 interface MockCtx {
@@ -228,7 +229,7 @@ function createMockCtx(): MockCtx {
       const agent = agentsService.byId.get(sessionId);
       const evs = agent?.session.evs ?? [];
       return {
-        events: evs,
+        data: { readEvents: async () => evs },
         [Symbol.dispose]: (): void => {
           /* 测试替身无资源可释放 */
         },
@@ -249,7 +250,7 @@ function createMockCtx(): MockCtx {
   // 投影注册表替身（见 MockProjections）。
   const registered: unknown[] = [];
   const disposed: unknown[] = [];
-  const reads: { session: unknown; key: string }[] = [];
+  const reads: { session: unknown }[] = [];
   const foldOverride: { value: ((evs: readonly unknown[]) => unknown) | undefined } = {
     value: undefined,
   };
@@ -258,22 +259,19 @@ function createMockCtx(): MockCtx {
     disposed,
     reads,
     foldOverride,
-    // 官方 register 的返回是**这条注册自己的 disposer**（index.d.ts）：本包现在接住它
-    // 并挂进 effect 的释放链，所以替身必须把它交回去——早先那份 `=> void` 的替身
-    // 让「卸载时释放注册」这条支根本没有用例能测。
+    // 官方 register 交回 handle：读取走 handle.stateOf(session)，释放走 handle.dispose()。
     register(definition) {
       registered.push(definition);
-      return () => {
-        disposed.push(definition);
+      return {
+        stateOf(session) {
+          reads.push({ session });
+          const fold = foldOverride.value ?? foldEvents;
+          return fold(session.evs);
+        },
+        dispose() {
+          disposed.push(definition);
+        },
       };
-    },
-    stateOf(session, key) {
-      // key 硬校验：注册键与查询键不同源（或 RESCUE_FACTS_KEY 改名）时，仅靠一条
-      // reads 深比较兜底会让其余投影用例照绿——键漂移必须在每次读数上现红。
-      assert.equal(key, RESCUE_FACTS_KEY, "投影查询键与本包注册键漂移");
-      reads.push({ session, key });
-      const fold = foldOverride.value ?? foldEvents;
-      return fold(session.evs);
     },
   };
   /** 依赖到位才激活回调；已激活的先卸后装（对齐 cordis registry 的 inject 语义）。 */
@@ -433,14 +431,14 @@ function makeAgent(
 ): MockAgent {
   const followupCalls: unknown[] = [];
   const evs: unknown[] =
-    (opts.session as { snapshotEvents?: () => unknown[] } | undefined)?.snapshotEvents?.() ?? [];
+    (opts.session as { readEvents?: () => unknown[] } | undefined)?.readEvents?.() ?? [];
   const steerCalls: unknown[] = [];
   const agent: MockAgent = {
     id,
     options: provider === undefined ? {} : { provider },
     status: opts.status ?? "idle",
     inbox: { nextTurn: opts.inbox?.nextTurn ?? [], nextStep: opts.inbox?.nextStep ?? [] },
-    session: { id, snapshotEvents: () => evs, evs },
+    session: { id, readEvents: () => evs, evs },
     followup(msg) {
       followupCalls.push(msg);
     },
@@ -913,7 +911,7 @@ describe("链式例外（rescue 开出的回合再失败）", () => {
     const agent = makeAgent("s1", "tokenrouter", {
       session: {
         id: "s1",
-        snapshotEvents: () => [
+        readEvents: () => [
           { type: TURN_START_EVENT, seq: 1, time: 1, data: { turn: firstTurn } },
           {
             type: USER_MESSAGE_EVENT,
@@ -955,7 +953,7 @@ describe("链式例外（rescue 开出的回合再失败）", () => {
     const agent = makeAgent("s1", "tokenrouter", {
       session: {
         id: "s1",
-        snapshotEvents: () => [
+        readEvents: () => [
           { type: TURN_START_EVENT, seq: 1, time: 1, data: { turn: 2 } },
           {
             type: USER_MESSAGE_EVENT,
@@ -1139,7 +1137,7 @@ describe("触发前校验否决", () => {
       async observeSession() {
         agent.status = "running";
         return {
-          events: [],
+          data: { readEvents: async () => [] },
           [Symbol.dispose]: () => {
             /* 测试替身无资源可释放 */
           },
@@ -1158,7 +1156,7 @@ describe("触发前校验否决", () => {
       async observeSession() {
         agent.inbox = { nextTurn: [{ id: "queued" }], nextStep: [] };
         return {
-          events: [],
+          data: { readEvents: async () => [] },
           [Symbol.dispose]: () => {
             /* 测试替身无资源可释放 */
           },
@@ -1173,7 +1171,7 @@ describe("触发前校验否决", () => {
     const agent = makeAgent("s1", "tokenrouter", {
       session: {
         id: "s1",
-        snapshotEvents: () => [{ type: TURN_START_EVENT, seq: 0, time: 0, data: { turn: 1 } }],
+        readEvents: () => [{ type: TURN_START_EVENT, seq: 0, time: 0, data: { turn: 1 } }],
       },
     });
     register(ctx, agent);
@@ -1421,7 +1419,7 @@ describe("completed 回合：todo 未闭合自动补跑（unfinished）", () => 
 
   function agentWith(turn: number, kind: string, todos: unknown): MockAgent {
     const agent = makeAgent("s1", "tokenrouter", {
-      session: { id: "s1", snapshotEvents: () => turnWithTodos(turn, kind, todos) },
+      session: { id: "s1", readEvents: () => turnWithTodos(turn, kind, todos) },
     });
     register(ctx, agent);
     return agent;
@@ -1460,7 +1458,7 @@ describe("completed 回合：todo 未闭合自动补跑（unfinished）", () => 
     const agent = makeAgent("s1", "tokenrouter", {
       session: {
         id: "s1",
-        snapshotEvents: () => [
+        readEvents: () => [
           { type: "turn/end", seq: 1, time: 1, data: { turn: 7, reason: { kind: "completed" } } },
         ],
       },
@@ -1474,7 +1472,7 @@ describe("completed 回合：todo 未闭合自动补跑（unfinished）", () => 
     const agent = makeAgent("s1", "tokenrouter", {
       session: {
         id: "s1",
-        snapshotEvents: () => [
+        readEvents: () => [
           { type: TURN_START_EVENT, seq: 0, time: 0, data: { turn: 6 } },
           evTodo(OPEN),
           { type: "turn/end", seq: 1, time: 1, data: { turn: 6, reason: { kind: "completed" } } },
@@ -1494,7 +1492,7 @@ describe("completed 回合：todo 未闭合自动补跑（unfinished）", () => 
     const agent = makeAgent("s1", "tokenrouter", {
       session: {
         id: "s1",
-        snapshotEvents: () => [
+        readEvents: () => [
           { type: TURN_START_EVENT, seq: 0, time: 0, data: { turn: 7 } },
           evTodo(OPEN),
           evCall(7, "c1", "ask_user_question"),
@@ -1512,7 +1510,7 @@ describe("completed 回合：todo 未闭合自动补跑（unfinished）", () => 
     const agent = makeAgent("s1", "tokenrouter", {
       session: {
         id: "s1",
-        snapshotEvents: () => [
+        readEvents: () => [
           { type: TURN_START_EVENT, seq: 0, time: 0, data: { turn: 7 } },
           {
             type: USER_MESSAGE_EVENT,
@@ -1542,7 +1540,7 @@ describe("completed 回合：todo 未闭合自动补跑（unfinished）", () => 
     const agent = makeAgent("s-sched", "tokenrouter", {
       session: {
         id: "s-sched",
-        snapshotEvents: () => [
+        readEvents: () => [
           { type: TURN_START_EVENT, seq: 0, time: 0, data: { turn: 7 } },
           {
             type: USER_MESSAGE_EVENT,
@@ -1564,7 +1562,7 @@ describe("completed 回合：todo 未闭合自动补跑（unfinished）", () => 
     const agent = makeAgent("s-sched-cont", "tokenrouter", {
       session: {
         id: "s-sched-cont",
-        snapshotEvents: () => [
+        readEvents: () => [
           { type: TURN_START_EVENT, seq: 0, time: 0, data: { turn: 4 } },
           {
             type: USER_MESSAGE_EVENT,
@@ -1590,7 +1588,7 @@ describe("completed 回合：todo 未闭合自动补跑（unfinished）", () => 
     const agent = makeAgent("s-auto", "tokenrouter", {
       session: {
         id: "s-auto",
-        snapshotEvents: () => [
+        readEvents: () => [
           { type: TURN_START_EVENT, seq: 0, time: 0, data: { turn: 7 } },
           {
             type: USER_MESSAGE_EVENT,
@@ -1612,7 +1610,7 @@ describe("completed 回合：todo 未闭合自动补跑（unfinished）", () => 
     const agent = makeAgent("s-auto-cont", "tokenrouter", {
       session: {
         id: "s-auto-cont",
-        snapshotEvents: () => [
+        readEvents: () => [
           { type: TURN_START_EVENT, seq: 0, time: 0, data: { turn: 4 } },
           {
             type: USER_MESSAGE_EVENT,
@@ -1644,7 +1642,7 @@ describe("completed 回合：todo 未闭合自动补跑（unfinished）", () => 
       });
       applyPlugin(localCtx);
       const agent = makeAgent("s1", "tokenrouter", {
-        session: { id: "s1", snapshotEvents: () => turnWithTodos(7, kind, OPEN) },
+        session: { id: "s1", readEvents: () => turnWithTodos(7, kind, OPEN) },
       });
       register(localCtx, agent);
       // oxlint-disable-next-line eslint/no-await-in-loop -- 测试步骤须串行（后一步依赖前一步结果）
@@ -1674,7 +1672,7 @@ describe("completed 回合：todo 未闭合自动补跑（unfinished）", () => 
     // 冷却置 0：本例只验次数闸门，不让真实时钟下的冷却干扰。
     ctx.scope.set({ unfinishedCooldownMs: 0 });
     const agent = makeAgent("s1", "tokenrouter", {
-      session: { id: "s1", snapshotEvents: () => [] },
+      session: { id: "s1", readEvents: () => [] },
     });
     register(ctx, agent);
     const closedTurn = (turn: number, todos: unknown): void => {
@@ -1734,7 +1732,7 @@ describe("completed 回合重置失败配额（A：长跑会话不得用完即�
     // 冷却置 0：本例验的是"次数上限 + 成功重置"，冷却会掩盖次数闸门。
     ctx.scope.set({ resumeCooldownMs: 0 });
     const agent = makeAgent("s1", "tokenrouter", {
-      session: { id: "s1", snapshotEvents: () => [] },
+      session: { id: "s1", readEvents: () => [] },
     });
     register(ctx, agent);
     // 打满 3 次 resume（每次 fire 后推进回合，避开 newer-turn 否决）
@@ -1909,7 +1907,7 @@ describe("max-tokens 自动继续（agent/status→idle 检测）", () => {
     const agent = makeAgent("s1", "tokenrouter", {
       session: {
         id: "s1",
-        snapshotEvents: () => [
+        readEvents: () => [
           { type: "turn/end", seq: 10, time: 0, data: { turn, reason: { kind } } },
         ],
       },
@@ -2891,7 +2889,7 @@ describe("agent/disposed 清理 requestRetryCounts 与 disabledSessions", () => 
 // newer-turn veto）此前每次都要全量倒扫会话日志；主路径改走 ctx.sessionProjections 的
 // 增量折叠（stateOf 同步水位读）。本块钉四件事：
 //   ① 注册表缺席时单元从不注册（= 回退扫描，本文件其余用例正是那条路径的既有断言）；
-//   ② 注册表在位时判定只读投影，**一次 snapshotEvents 都不发生**；
+//   ② 注册表在位时判定只读投影，**一次 readEvents 都不发生**；
 //   ③ 判定结果与迁移前逐项相同（同一串事件、同一套断言值）；
 //   ④ 投影交出不可采信的状态时确实回退扫描（而不是给出自信的错答案）。
 
@@ -2905,9 +2903,10 @@ function attach(ctx: MockCtx): MockProjections {
 function countScans(ctx: MockCtx): { value: number } {
   const counter = { value: 0 };
   const sq = ctx.get("sessionQuery") as {
-    observeSession: (
-      sessionId: string,
-    ) => Promise<{ events: readonly unknown[]; [Symbol.dispose]: () => void }>;
+    observeSession: (sessionId: string) => Promise<{
+      data: { readEvents: () => Promise<readonly unknown[]> };
+      [Symbol.dispose]: () => void;
+    }>;
   };
   const inner = sq.observeSession;
   sq.observeSession = async (sessionId: string) => {
@@ -2930,10 +2929,10 @@ function openedTurn(turnNo: number, kind: string): unknown[] {
   ];
 }
 
-/** 换成带计数的 snapshotEvents 并登记为根会话（本块用例的共同前置）。 */
+/** 换成带计数的 readEvents 并登记为根会话（本块用例的共同前置）。 */
 function agentWithEvents(ctx: MockCtx, events: unknown[]): MockAgent {
   const agent = makeAgent("s1", "tokenrouter", {
-    session: { id: "s1", snapshotEvents: () => events },
+    session: { id: "s1", readEvents: () => events },
   });
   register(ctx, agent);
   return agent;
@@ -2958,10 +2957,8 @@ describe("投影读路径（注册表在位时不再全量扫描）", () => {
     assert.deepEqual(attach(ctx).registered, [rescueFactsProjection]);
   });
 
-  it("卸载注入子 fiber → 交回官方 disposer 并停掉投影读", async () => {
-    // 官方把注册描述成 effect：`register` 交回的 disposer 随调用 fiber 回收
-    // （session-projection/lib/types/index.d.ts）。disposer 不接、读口不清，
-    // fiber 卸载后读口仍指向一个已注销的键。
+  it("卸载注入子 fiber → 释放 handle 并停掉投影读", async () => {
+    // 注册随调用 fiber 回收：handle.dispose 不接、读口不清，fiber 卸载后读口仍指向已注销的投影。
     const ctx = createMockCtx();
     applyPlugin(ctx);
     const projections = attach(ctx);
@@ -2970,7 +2967,7 @@ describe("投影读路径（注册表在位时不再全量扫描）", () => {
     await ctx.fire(AGENT_STATUS_EVENT, { agent, status: "idle" });
     assert.equal(projections.reads.length, 1, "装载期内经投影读，而不是全量扫描");
     ctx.disposeEffects();
-    assert.deepEqual(projections.disposed, [rescueFactsProjection], "官方 disposer 必须被跑过");
+    assert.deepEqual(projections.disposed, [rescueFactsProjection], "handle.dispose 必须被跑过");
     const before = projections.reads.length;
     const timersBefore = ctx.timers.length;
     await ctx.fire(AGENT_STATUS_EVENT, { agent, status: "idle" });
@@ -2978,7 +2975,7 @@ describe("投影读路径（注册表在位时不再全量扫描）", () => {
     assert.equal(ctx.timers.length, timersBefore + 1, "读口清空后由回退扫描兜底，功能不塌");
   });
 
-  it("completed + 本回合未闭合清单 → 投影路径补跑，且不碰 snapshotEvents", async () => {
+  it("completed + 本回合未闭合清单 → 投影路径补跑，且不碰 readEvents", async () => {
     const ctx = createMockCtx();
     applyPlugin(ctx);
     const agent = agentWithEvents(ctx, turnWithTodos(3, "completed", OPEN_LIST));
@@ -2989,10 +2986,7 @@ describe("投影读路径（注册表在位时不再全量扫描）", () => {
     assert.equal(ctx.timers.length, 1);
     assert.equal(ctx.timers[0]?.ms, 5000, "unfinished 延迟与回退路径同值");
     assert.equal(scans.value, 0, "主路径不再读弃用面");
-    assert.deepEqual(projections.reads.at(-1), {
-      session: agent.session,
-      key: RESCUE_FACTS_KEY,
-    });
+    assert.deepEqual(projections.reads.at(-1), { session: agent.session });
     await ctx.tick();
     assert.equal(agent.followupCalls.length, 1, "注入照常发出");
   });
@@ -3065,7 +3059,7 @@ describe("投影读路径（注册表在位时不再全量扫描）", () => {
     assert.equal(scans.value, 0, "veto 判定也只读投影");
   });
 
-  it("stateOf 交出坏形状（key 未落地/宿主漂移）→ 回退扫描，判定不变", async () => {
+  it("handle.stateOf 交出坏形状（宿主漂移）→ 回退扫描，判定不变", async () => {
     const ctx = createMockCtx();
     applyPlugin(ctx);
     const agent = agentWithEvents(ctx, turnWithTodos(3, "completed", OPEN_LIST));
@@ -3412,7 +3406,7 @@ function openTodoAgent(id: string, extra: unknown[] = []): MockAgent {
     ...extra,
   ];
   return makeAgent(id, "tokenrouter", {
-    session: { id, snapshotEvents: () => events, evs: events },
+    session: { id, readEvents: () => events, evs: events },
   });
 }
 
@@ -3513,7 +3507,7 @@ describe("steer 续跑（agent/turn-stopping，默认关）", () => {
     const agent = makeAgent("st12", "tokenrouter", {
       session: {
         id: "st12",
-        snapshotEvents: () => [
+        readEvents: () => [
           { type: TURN_START_EVENT, seq: 1, time: 1, data: { turn: 2 } },
           {
             type: TODO_WRITE_EVENT,
@@ -3535,7 +3529,7 @@ describe("steer 续跑（agent/turn-stopping，默认关）", () => {
     const agent = makeAgent("st13", "tokenrouter", {
       session: {
         id: "st13",
-        snapshotEvents: () => [
+        readEvents: () => [
           { type: TURN_START_EVENT, seq: 1, time: 1, data: { turn: 2 } },
           { type: "turn/end", seq: 2, time: 2, data: { turn: 2, reason: { kind: "completed" } } },
         ],
@@ -3612,9 +3606,10 @@ describe("steer 续跑（agent/turn-stopping，默认关）", () => {
 
 describe("异步回退安全网与降级（方案A）", () => {
   interface SqMock {
-    observeSession: (
-      id: string,
-    ) => Promise<{ events: readonly unknown[]; [Symbol.dispose]: () => void }>;
+    observeSession: (id: string) => Promise<{
+      data: { readEvents: () => Promise<readonly unknown[]> };
+      [Symbol.dispose]: () => void;
+    }>;
   }
 
   it("observeSession 抛错 → readEvents 空表，绝不注入", async () => {

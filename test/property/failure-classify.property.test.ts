@@ -12,7 +12,17 @@
 // oracle 是**独立重写的一份判序**（按上面两条原则写），不是把实现的分支照抄一遍——
 // 照抄实现的属性测试只会永远通过。
 import { describe, expect, it } from "vitest";
-import fc from "fast-check";
+import {
+  assert as fcAssert,
+  constant as fcConstant,
+  constantFrom as fcConstantFrom,
+  integer as fcInteger,
+  nat as fcNat,
+  oneof as fcOneof,
+  property as fcProperty,
+  record as fcRecord,
+  string as fcString,
+} from "fast-check";
 import type { FailureLike } from "../../lib/failure-classify.ts";
 import { classifyFailure, isRequestRetryWorthy } from "../../lib/failure-classify.ts";
 
@@ -74,27 +84,27 @@ const RATE_PHRASES = [
 
 /** 载荷形状：code × message × status × providerRetryAfterMs 的笛卡尔抽样，
  *  外加「缺位」与「类型不对」的脏形状（宿主载荷跨进程，缺字段是真事）。 */
-const failureArbitrary = fc.record(
+const failureArbitrary = fcRecord(
   {
-    code: fc.oneof(
-      fc.constantFrom(...PERMANENT_CODES),
-      fc.constantFrom(...RATE_CODES),
-      fc.constantFrom("QUOTA", "PI_AI_ERROR", "UNKNOWN_CODE", ""),
-      fc.string(),
+    code: fcOneof(
+      fcConstantFrom(...PERMANENT_CODES),
+      fcConstantFrom(...RATE_CODES),
+      fcConstantFrom("QUOTA", "PI_AI_ERROR", "UNKNOWN_CODE", ""),
+      fcString(),
     ),
-    message: fc.oneof(
-      fc.constantFrom(...BALANCE_PHRASES),
-      fc.constantFrom(...RATE_PHRASES),
-      fc.constantFrom("quota exceeded for month", "usage-limit exceeded", "bad request", ""),
-      fc.string(),
+    message: fcOneof(
+      fcConstantFrom(...BALANCE_PHRASES),
+      fcConstantFrom(...RATE_PHRASES),
+      fcConstantFrom("quota exceeded for month", "usage-limit exceeded", "bad request", ""),
+      fcString(),
     ),
-    status: fc.oneof(
-      fc.constantFrom(0, 200, 400, 401, 402, 403, 408, 429, 500, 502, 503, 599, 600, 700),
-      fc.integer({ min: -500, max: 1000 }),
+    status: fcOneof(
+      fcConstantFrom(0, 200, 400, 401, 402, 403, 408, 429, 500, 502, 503, 599, 600, 700),
+      fcInteger({ min: -500, max: 1000 }),
     ),
-    providerRetryAfterMs: fc.oneof(
-      fc.constantFrom(undefined, 0, -1, 1, 1000, 60_000),
-      fc.nat({ max: 120_000 }),
+    providerRetryAfterMs: fcOneof(
+      fcConstantFrom(undefined, 0, -1, 1, 1000, 60_000),
+      fcNat({ max: 120_000 }),
     ),
   },
   { requiredKeys: [] },
@@ -173,25 +183,22 @@ function expectedTransient(info: {
 }
 
 /** 永久码样本。 */
-const permanentCodeArbitrary = fc.constantFrom(...PERMANENT_CODES);
+const permanentCodeArbitrary = fcConstantFrom(...PERMANENT_CODES);
 /** 措辞证据样本：余额型与限速型都要出现在每一条「无论措辞」的断言里。 */
-const evidencePhraseArbitrary = fc.oneof(
-  fc.constantFrom(...BALANCE_PHRASES),
-  fc.constantFrom(...RATE_PHRASES),
+const evidencePhraseArbitrary = fcOneof(
+  fcConstantFrom(...BALANCE_PHRASES),
+  fcConstantFrom(...RATE_PHRASES),
 );
 /** 给了再来时刻 / 没给。 */
-const maybeRetryAfterArbitrary = fc.oneof(
-  fc.constant(undefined),
-  fc.integer({ min: 1, max: 60_000 }),
-);
+const maybeRetryAfterArbitrary = fcOneof(fcConstant(undefined), fcInteger({ min: 1, max: 60_000 }));
 /** 非 QUOTA 的 code 样本（QUOTA 走自己那条判序，另有用例）。 */
-const nonQuotaCodeArbitrary = fc.constantFrom("", "PI_AI_ERROR", "UNKNOWN_CODE");
+const nonQuotaCodeArbitrary = fcConstantFrom("", "PI_AI_ERROR", "UNKNOWN_CODE");
 
 /** 正毫秒数（「provider 确实给了再来时刻」那一支）。 */
-const positiveNatArbitrary = fc.integer({ min: 1, max: 60_000 });
+const positiveNatArbitrary = fcInteger({ min: 1, max: 60_000 });
 
 /** 限速措辞样本。 */
-const rateMessageArbitrary = fc.constantFrom(...RATE_PHRASES);
+const rateMessageArbitrary = fcConstantFrom(...RATE_PHRASES);
 
 /** 全性输入框状态：正常载荷 + 各种「压根不是失败面对象」的形状（宿主 `agent/error` 的
  *  `error` 位是 unknown，普通 Error / null / 数组 / 类型错位都真出现过）。 */
@@ -203,12 +210,12 @@ const oddFailureShapes = [
   [],
   { code: 7, message: null, status: "429" },
 ] as const;
-const anyFailureArbitrary = fc.oneof(failureArbitrary, fc.constantFrom(...oddFailureShapes));
+const anyFailureArbitrary = fcOneof(failureArbitrary, fcConstantFrom(...oddFailureShapes));
 
 describe("失败分类的证据次序（属性）", () => {
-  it("全性：任意形状的载荷都不抛，且结论总是填满两个字段", () => {
-    fc.assert(
-      fc.property(anyFailureArbitrary, (raw) => {
+  it("全性：任意形状的载荷都不抛，且结论总是填满两个字段", async () => {
+    await fcAssert(
+      fcProperty(anyFailureArbitrary, (raw) => {
         const verdict = classifyFailure(payloadLike(raw));
 
         expect(verdict.transient).toBeTypeOf("boolean");
@@ -218,11 +225,11 @@ describe("失败分类的证据次序（属性）", () => {
     );
   });
 
-  it("QUOTA 支内部自洽：余额耗尽证据必须抢在裸 429 之前判永久", () => {
-    fc.assert(
-      fc.property(
-        fc.constantFrom(...BALANCE_PHRASES),
-        fc.constantFrom(0, 402, 429, 500, 503),
+  it("QUOTA 支内部自洽：余额耗尽证据必须抢在裸 429 之前判永久", async () => {
+    await fcAssert(
+      fcProperty(
+        fcConstantFrom(...BALANCE_PHRASES),
+        fcConstantFrom(0, 402, 429, 500, 503),
         (message, status) => {
           const verdict = classifyFailure({ code: "QUOTA", message, status });
 
@@ -236,11 +243,11 @@ describe("失败分类的证据次序（属性）", () => {
     );
   });
 
-  it("限速证据（措辞或 provider 给了再来时刻）能翻掉 QUOTA 的永久默认", () => {
+  it("限速证据（措辞或 provider 给了再来时刻）能翻掉 QUOTA 的永久默认", async () => {
     // 「给了再来时刻」的随机形态：0（没给）或一个正毫秒数。
-    const retryAfterArbitrary = fc.oneof(positiveNatArbitrary, fc.constant(0));
-    fc.assert(
-      fc.property(rateMessageArbitrary, retryAfterArbitrary, (message, retryAfter) => {
+    const retryAfterArbitrary = fcOneof(positiveNatArbitrary, fcConstant(0));
+    await fcAssert(
+      fcProperty(rateMessageArbitrary, retryAfterArbitrary, (message, retryAfter) => {
         const verdict = classifyFailure({
           code: "QUOTA",
           message,
@@ -254,11 +261,11 @@ describe("失败分类的证据次序（属性）", () => {
     );
   });
 
-  it("无措辞、无 429 时，provider 给了再来时刻才翻案（providerSaidWhen 分支）", () => {
+  it("无措辞、无 429 时，provider 给了再来时刻才翻案（providerSaidWhen 分支）", async () => {
     // 上面那条「措辞或再来时刻」的随机形态里 message 全是限速措辞，providerSaidWhen
     // 那一支（仅凭再来时刻翻案）是死维度；这里单独供给：中性措辞 + 非 429 状态。
-    fc.assert(
-      fc.property(positiveNatArbitrary, (retryAfter) => {
+    await fcAssert(
+      fcProperty(positiveNatArbitrary, (retryAfter) => {
         const verdict = classifyFailure({
           code: "QUOTA",
           message: "quota reached",
@@ -279,12 +286,12 @@ describe("失败分类的证据次序（属性）", () => {
     ).toBe(false);
   });
 
-  it("永久码一票否决：无论带什么状态码或措辞都判永久", () => {
-    fc.assert(
-      fc.property(
+  it("永久码一票否决：无论带什么状态码或措辞都判永久", async () => {
+    await fcAssert(
+      fcProperty(
         permanentCodeArbitrary,
         evidencePhraseArbitrary,
-        fc.integer({ min: 0, max: 700 }),
+        fcInteger({ min: 0, max: 700 }),
         maybeRetryAfterArbitrary,
         (code, message, status, retryAfter) => {
           const verdict = classifyFailure({
@@ -302,10 +309,10 @@ describe("失败分类的证据次序（属性）", () => {
     );
   });
 
-  it("认证类状态码（401/403）在两条链路上都判永久/不重发", () => {
-    fc.assert(
-      fc.property(
-        fc.constantFrom(401, 403),
+  it("认证类状态码（401/403）在两条链路上都判永久/不重发", async () => {
+    await fcAssert(
+      fcProperty(
+        fcConstantFrom(401, 403),
         evidencePhraseArbitrary,
         nonQuotaCodeArbitrary,
         (status, message, code) => {
@@ -317,9 +324,9 @@ describe("失败分类的证据次序（属性）", () => {
     );
   });
 
-  it("与独立 oracle 同解：oracle 有明确态度的输入，实现必须给同一个答案", () => {
-    fc.assert(
-      fc.property(failureArbitrary, (raw) => {
+  it("与独立 oracle 同解：oracle 有明确态度的输入，实现必须给同一个答案", async () => {
+    await fcAssert(
+      fcProperty(failureArbitrary, (raw) => {
         const info = {
           code: raw.code ?? "",
           message: raw.message ?? "",
@@ -349,9 +356,9 @@ describe("失败分类的证据次序（属性）", () => {
     );
   });
 
-  it("两条链路共用负向知识：回合级判永久且没有任何「等一会再来」的证据时，请求级不得原地重发", () => {
-    fc.assert(
-      fc.property(failureArbitrary, (raw) => {
+  it("两条链路共用负向知识：回合级判永久且没有任何「等一会再来」的证据时，请求级不得原地重发", async () => {
+    await fcAssert(
+      fcProperty(failureArbitrary, (raw) => {
         const failure = {
           code: raw.code ?? "",
           message: raw.message ?? "",
